@@ -1,0 +1,242 @@
+/* 造影页的纸面与色片。演出配色和 SVG 内的角色素材各用原色。 */
+.workshop-canvas-title { display: none; }
+
+body:not(.deck-on, .capture-open) {
+  --desk-paper: #fffcf4;
+  --desk-ink: #254c45;
+  --desk-muted: #526b60;
+  --desk-red: #da604d;
+  --desk-yellow: #f3cb68;
+  --desk-mint: #79b9a8;
+  --desk-teal: #49988a;
+  --desk-peach: #f7d6cb;
+  --desk-lemon: #f8e7b1;
+  --desk-leaf: #d7e9db;
+  --desk-line: #254c4529;
+  background: radial-gradient(ellipse at 85% 96%, #dbeadb 0%, transparent 53%), var(--desk-paper);
+}
+
+body:not(.deck-on, .capture-open) :is(#lib, #props) {
+  min-width: 0;
+  padding: 16px;
+  background: var(--desk-paper);
+  border-color: var(--desk-line);
+  color: var(--desk-ink);
+  scrollbar-color: #b5c9b9 transparent;
+  scrollbar-width: thin;
+}
+
+body:not(.deck-on, .capture-open) .workshop-heading {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  margin: 0 0 .85rem;
+  font-size: clamp(1.12rem, 1.6vw, 1.45rem);
+  font-weight: 780;
+  line-height: 1.22;
+  color: var(--desk-ink);
+}
+
+body:not(.deck-on, .capture-open) .workshop-heading::before {
+  content: "";
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+  border-radius: 68% 35% 62% 50%;
+  background: var(--desk-mint);
+  box-shadow: -.28rem .18rem 0 #f3cb6899;
+  transform: rotate(22deg);
+}
+
+body:not(.deck-on, .capture-open) #props .workshop-heading::before {
+  background: var(--desk-yellow);
+  box-shadow: -.28rem .18rem 0 #da604d69;
+}
+
+body:not(.deck-on, .capture-open) #lib .library-mode {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: .34rem;
+  margin: 0 0 .85rem;
+}
+
+body:not(.deck-on, .capture-open) #lib .library-mode .tier { grid-column: span 3; }
+body:not(.deck-on, .capture-open) #lib .library-mode .partview { grid-column: span 2; }
+
+body:not(.deck-on, .capture-open) #lib .library-mode button {
+  min-height: 2.12rem;
+  padding: .28rem .2rem;
+  border-radius: .7rem .82rem .75rem .65rem;
+  background: #f4efe3;
+  color: var(--desk-ink);
+  font-size: .79rem;
+  box-shadow: none;
+}
+
+body:not(.deck-on, .capture-open) #lib .library-mode .partview { border-radius: 999px; background: #edf1e9; }
+body:not(.deck-on, .capture-open) #lib .library-mode button:hover { background: var(--desk-leaf); }
+body:not(.deck-on, .capture-open) #lib .library-mode button[aria-pressed="true"] {
+  background: var(--desk-lemon);
+  box-shadow: inset 0 0 0 1px #9a673b43;
+  font-weight: 780;
+}
+
+body:not(.deck-on, .capture-open) #lib .section-intro {
+  margin: 0 0 .7rem;
+  color: var(--desk-muted);
+  font-size: .82rem;
+  line-height: 1.5;
+}
+
+body:not(.deck-on, .capture-open) #lib :is(.lib-grid, .preset-grid) { gap: .65rem; }
+
+body:not(.deck-on, .capture-open) #lib :is(.brand-preset, .lib-item) {
+  --tile: var(--desk-leaf);
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  color: var(--desk-ink);
+  border: 1px solid transparent;
+  border-radius: 1rem;
+  background: transparent;
+  box-shadow: none;
+  transition: none;
+}
+
+body:not(.deck-on, .capture-open) #lib :is(.brand-preset, .lib-item)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: .11rem .22rem .18rem;
+  border-radius: 31% 24% 26% 27% / 24% 23% 33% 28%;
+  background: var(--tile);
+  transform: rotate(-3deg);
+}
+
+body:not(.deck-on, .capture-open) #lib :is(.brand-preset, .lib-item):nth-child(3n + 1) { --tile: var(--desk-lemon); }
+body:not(.deck-on, .capture-open) #lib :is(.brand-preset, .lib-item):nth-child(3n + 2) { --tile: var(--desk-peach); }
+body:not(.deck-on, .capture-open) #lib :is(.brand-preset, .lib-item):nth-child(even)::before {
+  border-radius: 25% 36% 27% 31% / 30% 21% 28% 26%;
+  transform: rotate(3deg);
+}
+
+body:not(.deck-on, .capture-open) #lib .brand-preset {
+  grid-template-rows: 4.45rem auto;
+  gap: .1rem;
+  padding: .24rem .35rem .45rem;
+  font-size: .87rem;
+  font-weight: 750;
+  line-height: 1.34;
+}
+
+body:not(.deck-on, .capture-open) #lib :is(.preset-thumb, .lib-thumb) { height: 4.45rem; background: none; padding: .13rem; }
+body:not(.deck-on, .capture-open) #lib .lib-item { gap: .3rem; padding: .45rem; }
+body:not(.deck-on, .capture-open) #lib .lib-item span { min-height: 0; color: inherit; font-size: .79rem; }
+body:not(.deck-on, .capture-open) #lib :is(.brand-preset, .lib-item):hover:not(:disabled) { border-color: var(--desk-line); transform: translateY(-2px); }
+body:not(.deck-on, .capture-open) #lib :is(.brand-preset, .lib-item):active:not(:disabled) { transform: none; }
+
+body:not(.deck-on, .capture-open) #lib .library-filter { color: var(--desk-ink); font-size: .82rem; }
+body:not(.deck-on, .capture-open) #lib .library-filter select { border-color: var(--desk-line); color: var(--desk-ink); }
+body:not(.deck-on, .capture-open) #lib .lib-category h3 b { color: var(--desk-ink); }
+body:not(.deck-on, .capture-open) #lib .lib-category h3 em { color: var(--desk-muted); }
+
+body:not(.deck-on, .capture-open) #mode-toggle {
+  padding: .65rem .9rem;
+  border: 0;
+  border-radius: .95rem 1.3rem .9rem 1.15rem;
+  background: var(--desk-ink);
+  color: var(--desk-paper);
+  font-size: .93rem;
+  font-weight: 750;
+}
+
+body:not(.deck-on, .capture-open) #stage {
+  background:
+    radial-gradient(ellipse at 4% 91%, #f3cb684d, transparent 51%),
+    radial-gradient(ellipse at 97% 11%, #79b9a84d, transparent 53%),
+    var(--desk-paper);
+}
+
+body:not(.deck-on, .capture-open) #canvas > rect[fill="url(#brand-stage-bg)"] { fill-opacity: 0; }
+body:not(.deck-on, .capture-open) #brand-corner img { opacity: .12; }
+
+body:not(.deck-on, .capture-open) .workshop-canvas-title {
+  display: block;
+  position: absolute;
+  z-index: 1;
+  top: clamp(.55rem, 2vw, 1.3rem);
+  left: clamp(.65rem, 2.15vw, 1.7rem);
+  padding: .24rem .78rem;
+  border-radius: 1rem .85rem .9rem 1.1rem;
+  color: var(--desk-ink);
+  background: #fffcf4bb;
+  font-size: .82rem;
+  font-weight: 730;
+  letter-spacing: .03em;
+  pointer-events: none;
+}
+
+body:not(.deck-on, .capture-open) #props .edit-tabs { gap: .23rem; padding: .25rem; background: #edf1e9; }
+body:not(.deck-on, .capture-open) #props .edit-tabs button {
+  min-width: 0;
+  min-height: 2.12rem;
+  padding-inline: .15rem;
+  color: var(--desk-ink);
+  line-height: 1.28;
+  white-space: normal;
+}
+body:not(.deck-on, .capture-open) #props .edit-tabs .on { background: var(--desk-leaf); box-shadow: inset 0 0 0 1px var(--desk-line); }
+body:not(.deck-on, .capture-open) #props .assembly-part-select { gap: .35rem; }
+body:not(.deck-on, .capture-open) #props .assembly-part-select > span { min-width: auto; }
+body:not(.deck-on, .capture-open) #props :is(.prop-card, .advanced-settings) { background: #fffaf0; border: 1px solid var(--desk-line); box-shadow: none; }
+body:not(.deck-on, .capture-open) #props .prop-name { color: var(--desk-ink); font-size: 1.05rem; }
+body:not(.deck-on, .capture-open) #props .prop-row > span:first-child { color: var(--desk-muted); }
+
+body:not(.deck-on, .capture-open) #props :is([data-rot-step], [data-scale-step], [data-rotate]) {
+  width: auto;
+  min-width: 2.1rem;
+  height: 2.1rem;
+  border: 0;
+  border-radius: .69rem .81rem .68rem .84rem;
+  background: var(--desk-lemon);
+  color: var(--desk-ink);
+  font-weight: 740;
+}
+
+body:not(.deck-on, .capture-open) #props [data-rotate] { background: var(--desk-leaf); }
+body:not(.deck-on, .capture-open) #props :is([data-rot-step], [data-scale-step]) { font-size: 1.22rem; }
+body:not(.deck-on, .capture-open) #props :is([data-rot-step], [data-scale-step], [data-rotate]):hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--desk-line); }
+
+body:not(.deck-on, .capture-open) #props .part-operations {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .38rem;
+  margin-top: .72rem;
+}
+
+body:not(.deck-on, .capture-open) #props .part-operations button {
+  min-height: 2.2rem;
+  margin: 0;
+  padding: .31rem .18rem;
+  border: 0;
+  border-radius: .65rem .82rem .76rem .68rem;
+  background: var(--desk-leaf);
+  color: var(--desk-ink);
+  font-weight: 680;
+  white-space: normal;
+}
+
+body:not(.deck-on, .capture-open) #props .part-operations button:disabled { opacity: .47; }
+body:not(.deck-on, .capture-open) #props .part-operations button:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--desk-teal); }
+body:not(.deck-on, .capture-open) #props .delete-btn { background: var(--desk-peach); color: #7f392d; }
+body:not(.deck-on, .capture-open) #props .delete-btn.armed { background: #9d3f32; color: #fff; }
+
+@media (max-width: 850px) and (min-width: 641px) {
+  body:not(.deck-on, .capture-open) #lib .library-mode { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  body:not(.deck-on, .capture-open) { grid-template-rows: auto minmax(275px, 49vh) auto auto 0; }
+  body:not(.deck-on, .capture-open) :is(#lib, #props) { padding: .9rem 1rem; }
+  body:not(.deck-on, .capture-open) #brand-corner { display: none; }
+}

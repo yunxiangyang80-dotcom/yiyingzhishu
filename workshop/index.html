@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一影知蜀 · 一影百变，人人有戏</title>
+<style>
+  :root {
+    /* 这些变量用于界面，操纵杆颜色由角色的槽位定义。 */
+    --brand-red: #D03824;
+    --brand-yellow: #F0BE4B;
+    --brand-teal: #55A595;
+    --warm-white: #FFF9EF;
+    --paper: #F5EDE1;
+    --ink: #493D34;
+    --muted: #6E5F52;
+    --surface: color-mix(in srgb, white 46%, var(--warm-white));
+    --line: color-mix(in srgb, var(--ink) 18%, transparent);
+    --line-soft: color-mix(in srgb, var(--ink) 10%, transparent);
+    --red-ink: #9E2C1D;
+    --teal-ink: #2C665A;
+    --yellow-ink: #624817;
+    --red-tint: color-mix(in srgb, var(--brand-red) 9%, var(--warm-white));
+    --teal-tint: color-mix(in srgb, var(--brand-teal) 15%, var(--warm-white));
+    --yellow-tint: color-mix(in srgb, var(--brand-yellow) 25%, var(--warm-white));
+    --red-line: color-mix(in srgb, var(--brand-red) 37%, var(--warm-white));
+    --teal-line: color-mix(in srgb, var(--brand-teal) 61%, var(--warm-white));
+    --yellow-line: color-mix(in srgb, var(--brand-yellow) 80%, var(--warm-white));
+    --shadow-soft: color-mix(in srgb, var(--ink) 7%, transparent);
+    --shadow-strong: color-mix(in srgb, var(--ink) 16%, transparent);
+    --shadow: 0 14px 34px var(--shadow-soft);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    font: 13px/1.55 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(circle at 13% 7%, var(--yellow-tint), transparent 30%),
+      radial-gradient(circle at 92% 20%, var(--teal-tint), transparent 36%),
+      var(--warm-white);
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr) 300px;
+    grid-template-rows: 58px minmax(0, 1fr) 62px;
+    grid-template-areas: "header header header" "lib stage props" "status status status";
+    height: 100vh; overflow: hidden;
+  }
+  /* PART 05 §1（2026-12-15 冲刺）：正式品牌纹样只上「外围边角」这一层——页框三角各摆一组团花／如意云，
+     幕布、素材库、特效一律不碰（任务书红线）。实现刻意用最笨的办法：固定层 + 现成 PNG + multiply 压色，
+     不引 backdrop-filter、不引整幅 drop-shadow（上一轮卡顿就是这两个吃掉的帧），也不进动画循环。 */
+  #brand-corner { position: fixed; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+  #brand-corner img { position: absolute; mix-blend-mode: multiply; opacity: .42; filter: none; }
+  #brand-corner .bc-tr1 { top: -34px; right: -26px; width: 132px; }
+  #brand-corner .bc-tr2 { top: 44px; right: 92px; width: 58px; opacity: .3; }
+  #brand-corner .bc-bl1 { bottom: -40px; left: -30px; width: 148px; }
+  #brand-corner .bc-bl2 { bottom: 26px; left: 92px; width: 62px; opacity: .3; }
+  #brand-corner .bc-bl3 { bottom: 74px; left: 8px; width: 40px; opacity: .26; }
+  #brand-corner .bc-br1 { bottom: -34px; right: -22px; width: 138px; }
+  #brand-corner .bc-br2 { bottom: 52px; right: 104px; width: 54px; opacity: .28; }
+  /* 影窗／画布所在的中轴永远不压纹样：边角只活在最外两列与顶底两条带的范围里 */
+  @media (max-width: 1180px) { #brand-corner .bc-bl2, #brand-corner .bc-bl3, #brand-corner .bc-br2 { display: none; } }
+  @media (prefers-reduced-motion: reduce) { #brand-corner img { opacity: .3; } }
+  button, input, select { font: inherit; }
+  input[type=range] { accent-color: var(--teal-ink); }
+  button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--teal-ink); outline-offset: 2px; }
+  #app-header {
+    grid-area: header; position: relative; z-index: 12; display: flex; align-items: center; gap: 14px;
+    min-width: 0; padding: 8px 16px; border-bottom: 1px solid var(--line);
+    background: var(--warm-white); box-shadow: 0 2px 16px var(--shadow-soft);
+  }
+  .brand { flex: 0 0 auto; line-height: 0; }
+  /* §5：正式 LOGO 兼作品牌介绍入口。按钮壳一律透明贴图，不改这张图本身的比例与留白。 */
+  .brand-open { border: 0; background: transparent; padding: 0; line-height: 0; cursor: pointer; }
+  .brand-logo { display: block; height: 40px; width: auto; aspect-ratio: 786.92 / 226.46; object-fit: contain; }
+  .brand-panel { max-width: min(410px, calc(100vw - 24px)); }
+  .brand-panel p { margin: 0; font-size: 12.5px; line-height: 1.75; color: var(--ink); }
+  .brand-steps { margin: 2px 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+  .brand-steps li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 8px;
+    font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+  .brand-steps b { color: var(--red-ink); font-size: 13px; }
+  .brand-foot { color: var(--muted); font-size: 11.5px; }
+  .phase-nav { display: flex; align-items: center; gap: 7px; margin-left: auto; overflow-x: auto; scrollbar-width: none; }
+  .phase-nav::-webkit-scrollbar { display: none; }
+  .phase-btn { border: 1px solid var(--line); border-radius: 999px; padding: 7px 13px; background: var(--surface); color: var(--ink); cursor: pointer; white-space: nowrap; transition: transform .16s, box-shadow .16s, background .16s, color .16s; }
+  .phase-btn:hover { transform: translateY(-1px); background: var(--paper); }
+  .phase-btn:focus-visible { outline-offset: -3px; }
+  .phase-btn small { display: block; font-size: 10px; color: var(--muted); line-height: 1.2; margin-top: 1px; }
+  .phase-btn.active { font-weight: 700; }
+  .phase-btn.active small { color: inherit; font-weight: 400; }
+  .phase-btn[data-phase="make"].active { background: var(--red-tint); color: var(--red-ink); border-color: var(--red-line); }
+  .phase-btn[data-phase="play"].active { background: var(--teal-tint); color: var(--teal-ink); border-color: var(--teal-line); }
+  .phase-btn[data-phase="save"].active { background: var(--yellow-tint); color: var(--yellow-ink); border-color: var(--yellow-line); }
+  .header-tools { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+  .tool-btn { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); padding: 7px 10px; cursor: pointer; white-space: nowrap; }
+  .tool-btn:hover:not(:disabled) { background: var(--red-tint); color: var(--red-ink); border-color: var(--red-line); }
+  .tool-btn.active { background: var(--teal-tint); color: var(--teal-ink); border-color: var(--teal-line); }
+  .tool-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  #lib { grid-area: lib; padding: 14px; overflow-y: auto; overscroll-behavior: contain; border-right: 1px solid var(--line); background: var(--paper);
+    /* PART 03 §7：素材栏改成竖向弹性列，配合下面 .lib-stage-btn 的 margin-top:auto，让那枚唯一的「登台表演」真的钉在栏底。
+       以前它是 sticky——内容不足一栏时就贴在素材末尾（实测栏底还空 200px），看着不像"这一栏的收尾动作"。 */
+    display: flex; flex-direction: column; }
+  #lib > * { flex: 0 0 auto; }
+  #stage { grid-area: stage; position: relative; background: radial-gradient(ellipse at 50% 42%, var(--surface), color-mix(in srgb, var(--warm-white) 28%, transparent) 58%, transparent 78%); display: flex; align-items: center; justify-content: center; overflow: hidden; user-select: none; }
+  #stage svg { width: 100%; height: 100%; touch-action: none; }
+  #props { grid-area: props; padding: 14px; overflow-y: auto; overscroll-behavior: contain; border-left: 1px solid var(--line); background: var(--paper); }
+
+  #status {
+    grid-area: status; display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) minmax(0, auto); grid-template-rows: auto auto;
+    column-gap: 16px; row-gap: 4px; align-content: center; padding: 4px 16px; overflow: hidden; box-sizing: border-box; height: 62px;
+    border-top: 1px solid var(--line); background: var(--warm-white); box-shadow: 0 -4px 20px var(--shadow-soft);
+    font-size: 12px; color: var(--muted);
+  }
+  /* PART 03 §1：造影台不再有底部状态栏——读数（零件数／选中／阶段）和旧称说明整条下屏，
+     这一行栅格在组装态直接收成 0，空间还给画布与左右面板。底栏只剩「台上」两组控件，
+     所以显式落位也只写它们；不写死就会自动排到第三行被 overflow:hidden 吃掉——这条栏已经踩过一次。 */
+  #mode-controls { grid-column: 1 / 3; grid-row: 2; justify-self: start; }
+  #tl-controls { grid-column: 1 / 4; grid-row: 2; justify-self: end; }
+  #status * { white-space: nowrap; }
+  #status label, #status button, #status output { flex: 0 0 auto; }
+  #mode-controls, #tl-controls { display: inline-flex; align-items: center; gap: 9px; min-width: 0; overflow: hidden; }
+
+  /* —— PART B §2：演影台＝「双核心 + 四外围」。中央列上为皮影表演台（55）、下为数字操纵台（45）；
+     左右两列各两块外围（左上摄像头控制／右上我的影人／左下舞台控制／右下演出控制）。
+     中央列空间优先级最高：辅助列只给下限，富余一律留给中央。以下规则全挂在 body.deck-on 上，
+     造影（组装）阶段的栅格与底栏一字不动。 —— */
+  #deck { display: none; }
+  body.deck-on {
+    grid-template-columns: minmax(184px, 18fr) minmax(0, 64fr) minmax(184px, 18fr);
+    grid-template-rows: 58px minmax(0, 55fr) minmax(0, 45fr) 34px;
+    grid-template-areas:
+      "header   header header"
+      "cam      stage  roster"
+      "stagectl hand   perf"
+      "status   status status";
+  }
+  /* 外围四块直接落进 body 的栅格：#deck 摊平成 contents，zone 自己认领 grid-area */
+  body.deck-on #deck { display: contents; }
+  body.deck-on #deck-cam { grid-area: cam; margin: 10px 0 0 14px; }
+  body.deck-on #deck-left { grid-area: stagectl; margin: 10px 0 12px 14px; }
+  body.deck-on #deck-hand { grid-area: hand; margin: 10px 14px 12px; }
+  body.deck-on #deck-roster { grid-area: roster; margin: 10px 14px 0 0; }
+  body.deck-on #deck-right { grid-area: perf; margin: 10px 14px 12px 0; }
+  /* 演影不看素材库与属性面板：进台就收。造影阶段那套 hide-* 跨列是「全屏」的老路，PART C §5 起整条撤了。 */
+  body.deck-on #lib, body.deck-on #props { display: none; }
+  body.deck-on #stage { grid-column: auto; grid-row: auto; }   /* 影窗回到演影自己的栅格里，不继承造影阶段的列位 */
+  /* 影窗是一块横长条：viewBox 1920×1080 按 meet 落位后左右必然空出来。
+     空出来的地方由幕布背景连续铺满（curtain.js 把灯底画到 viewBox 之外），不再是一屏无效留白。 */
+  body.deck-on #stage {
+    position: relative; margin: 10px 14px 0; border-radius: 26px; overflow: hidden;
+    background: radial-gradient(64% 92% at 50% 44%, #fdf3df 0%, #f2e2c4 56%, #e0cba9 100%);
+    box-shadow: inset 0 0 0 1px var(--line-soft), 0 12px 28px var(--shadow-soft);
+  }
+  body.deck-on #canvas { border-radius: 26px; overflow: visible; }   /* 灯底画到 viewBox 外，左右空档才有连续的幕布光；溢出由 #stage 的圆角卡片裁掉 */
+  .stage-corner { position: absolute; z-index: 6; top: 10px; right: 12px; display: flex; gap: 6px; }
+  .stage-corner .tool-btn { background: color-mix(in srgb, white 74%, var(--warm-white)); }
+  .deck-zone { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; padding: 10px 12px;
+    border: 1px solid var(--line-soft); border-left-width: 3px; border-radius: 20px; background: var(--surface); }
+  #deck-cam { border-left-color: var(--brand-teal); }
+  #deck-left { border-left-color: var(--brand-teal); }
+  /* PART D §2：这一格是"操纵区"不是"面板"——外框压到最小、底改成与数字档同一块深青绿，让手吃到尽可能多的面积 */
+  #deck-hand { padding: 4px 5px 5px; gap: 2px; border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+    border-left: 3px solid var(--brand-yellow); border-radius: 20px; background: #0f2c28; overflow: hidden; }
+  #deck-roster { border-left-color: var(--brand-yellow); }
+  #deck-right { border-left-color: var(--brand-red); }
+  .deck-cap { font-size: 11px; font-weight: 760; letter-spacing: .1em; color: var(--red-ink); flex: none; }
+  #deck-hand .deck-cap { color: #e8cfa0; }
+  /* §6 左上摄像头控制：一枚开/关钮 + 一句识别状态 + 预览恢复入口，不堆数据 */
+  #deck-cam .cam-btn-row { display: flex; gap: 8px; align-items: center; }
+  #deck-cam #cam-dock-start { flex: 1 1 auto; justify-content: center; height: 34px; font-weight: 650; }
+  #deck-cam .cam-eye { flex: none; width: 34px; height: 34px; padding: 0; font-size: 15px; line-height: 1; }
+  #deck-cam .cam-line { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ink); }
+  #deck-cam .cam-line .camdot { margin: 0; }
+  #deck-cam #cam-state { margin-left: 0; font-family: inherit; font-size: 12px; color: var(--muted); }
+  #deck-cam #cam-note { font-size: 11px; line-height: 1.5; color: var(--muted); padding: 0; white-space: normal; }
+  #deck-cam #cam-note:empty { display: none; }
+  #deck-cam .cam-hint { font-size: 10.5px; line-height: 1.5; color: var(--muted); margin-top: auto; white-space: normal; }
+  /* §7 右上我的影人：缩略图 + 名称 + 上台/换下，角色多时这一栏内部滚，不压缩中央 */
+  .roster-tabs { display: flex; gap: 6px; flex: none; }
+  .roster-tabs button { flex: 1 1 auto; padding: 3px 4px; font-size: 11px; border-radius: 10px; }
+  .roster-count { font-size: 10.5px; color: var(--muted); flex: none; }
+  .roster-list { display: flex; flex-direction: column; gap: 7px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .roster-item { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 8px;
+    padding: 6px; border: 1px solid var(--line-soft); border-radius: 16px; background: var(--surface); }
+  .roster-item.on { border-color: var(--teal-line); background: var(--teal-tint); }
+  /* PART 04 §6：选中态与「确认上台」态各占一层颜色——选中＝琥珀描边＋角标，上台动作＝朱红实心，换下＝青绿。三种状态一眼分得开。 */
+  .roster-item { cursor: pointer; }
+  .roster-item.sel { border-color: var(--brand-yellow); box-shadow: inset 0 0 0 1px var(--brand-yellow); }
+  .roster-item.sel.on { box-shadow: inset 0 0 0 1px var(--brand-yellow); }
+  .char-btn.armed { background: var(--brand-yellow); border-color: var(--brand-yellow); color: var(--ink); font-weight: 700; }
+  .roster-id { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+  .roster-ops { display: flex; gap: 4px; align-items: center; }
+  .roster-thumb.is-letter { display: grid; place-items: center; font-size: 15px; font-weight: 700; color: var(--red-ink);
+    border: 1px solid var(--line-soft); }
+  .roster-thumb { width: 40px; height: 40px; object-fit: contain; background: var(--warm-white); border-radius: 12px; }
+  .roster-name { min-width: 0; font-size: 12px; font-weight: 650; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .roster-meta { font-size: 10.5px; color: var(--muted); }
+  .roster-item .char-btn { flex: none; }
+  .roster-kind { font-size: 10px; color: var(--muted); letter-spacing: .08em; margin: 2px 0 -2px; }
+  .roster-empty { font-size: 11.5px; color: var(--muted); line-height: 1.6; white-space: normal; }
+  /* 左栏＝四枚主按钮 2×2，统一尺寸、44—56px 高；操纵杆一类的开关不在这里 */
+  body.deck-on #mode-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+    flex: 1 1 auto; align-content: start; overflow: visible; }
+  body.deck-on #mode-controls .pad-btn { height: clamp(44px, 6.4vh, 56px); font-size: 15px; font-weight: 700; border-radius: 16px; white-space: nowrap; padding: 0 8px; }
+  body.deck-on #mode-controls .pad-btn:disabled { opacity: .4; }
+  /* 中央＝数字操纵台：坞本体仍是同一批节点，只是去掉卡片外壳，画面吃满整栏 */
+  /* §4 中央＝数字操纵台：坞本体仍是同一批节点，去掉卡片外壳、画面吃满整栏；
+     读数（#cam-readout）与提示（#cam-note）在登台时被整批搬到「设置 › 高级调试」和左上栏，中央只剩标题与骨架。 */
+  body.deck-on #cam-view {
+    position: static; width: auto; max-width: none; flex: 1 1 auto; min-height: 0; padding: 0; gap: 0;
+    display: flex; flex-direction: column; border: none; border-radius: 0; background: transparent; box-shadow: none;
+  }
+  body.deck-on #cam-view .camhead { display: none; }        /* 启动/停止/看骨架/展开都不再堆在中央 */
+  body.deck-on #cam-view .camstage {
+    flex: 1 1 auto; min-height: 0; position: relative; border-radius: 16px; overflow: hidden;
+    /* PART D §1：数字操纵台的底换成与品牌同调的深青绿 + 细网格（原来的暖棕像调试面板）。
+       现实档中央是真画面，这层底只在摄像头未开/被遮时露出，所以两档共用同一块底不影响实拍。 */
+    background-image:
+      linear-gradient(90deg, rgba(178, 226, 214, .075) 0 1px, transparent 1px 30px),
+      linear-gradient(0deg, rgba(178, 226, 214, .075) 0 1px, transparent 1px 30px),
+      radial-gradient(120% 90% at 50% 0%, #1d4f4a 0%, #12332f 58%, #0d2622 100%);
+    background-size: 30px 30px, 30px 30px, 100% 100%;
+    box-shadow: inset 0 0 0 1px rgba(178, 226, 214, .16);
+  }
+  /* 数字操纵台以低对比度暖色网格与深青底衬托骨架。 */
+  body.deck-on .camview[data-hand-mode="digital"] .camstage {
+    background-image:
+      radial-gradient(ellipse at 45% 109%, rgba(240, 190, 75, .085), transparent 56%),
+      linear-gradient(90deg, rgba(235, 215, 172, .055) 1px, transparent 1px),
+      linear-gradient(0deg, rgba(235, 215, 172, .055) 1px, transparent 1px),
+      radial-gradient(ellipse at 51% 4%, #28524a, #183a35 65%, #122d29);
+    background-size: 100% 100%, 34px 34px, 34px 34px, 100% 100%;
+  }
+  body.deck-on #cam-view .camstage video { height: 100%; aspect-ratio: auto; }
+  body.deck-on #cam-view[data-hand-mode="real"] .camstage video { object-fit: contain; background: #142d29; }
+  body.deck-on .camview #cam-pip { display: none; }            /* 角落小窗让位给 §5 那块独立可拖的实时预览窗（压过 digital 那条 display:block） */
+  body.deck-on #cam-view > .camtag, body.deck-on #cam-view #cam-readout { display: none; }
+  /* §5 独立实时摄像头窗：浮在页面之上、可拖到任意合理位置、右下角一枚小眼睛整窗收起（摄像头不关）。
+     它自己一块 <video> 挂同一路 MediaStream——不是第二路摄像头，也不动 #cam-video 的识别链路。
+     PART D §6 追加：这块窗按现有尺寸的 ~61% 重做（300→184），数字档与现实档同一位置同一尺寸，
+     摄像头没开时整块不出现，绝不留一个纯黑的空框。 */
+  #cam-float { position: fixed; z-index: 26; width: min(184px, 46vw); display: none;
+    padding: 5px 6px 6px; border: 1px solid var(--line); border-radius: 14px;
+    background: var(--warm-white); box-shadow: 0 10px 24px var(--shadow-strong); }
+  body.deck-on.cam-float-on #cam-float { display: block; }
+  #cam-float .cf-head { display: flex; align-items: center; gap: 4px; padding: 0 2px 4px; font-size: 10.5px;
+    color: var(--ink); cursor: move; touch-action: none; user-select: none; }
+  #cam-float .cf-head b { font-weight: 700; letter-spacing: .04em; }
+  #cam-float .cf-state { margin-left: auto; font-size: 9.5px; color: var(--muted); }
+  #cam-float .cf-body { position: relative; border-radius: 9px; overflow: hidden; background: #0d2622; }
+  #cam-float video { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; transform: scaleX(-1); background: #0d2622; }
+  #cam-float .cf-foot { display: flex; align-items: center; justify-content: flex-end; padding-top: 2px; }
+  #cam-float .cam-eye { width: 22px; height: 20px; padding: 0; font-size: 12px; line-height: 1; }
+  .cam-eye[aria-pressed="true"] { color: var(--muted); }
+  /* §9 右下＝演出控制：数字/现实切换 → 大号录制 → 录制时长与状态。摄像头归左上，角色归右上，这里不再重复。 */
+  body.deck-on #tl-controls { display: flex; flex-direction: column; align-items: stretch; gap: 9px;
+    flex: 0 1 auto; min-height: 0; overflow: visible; }
+  body.deck-on #tl-controls .tl-btn { width: 100%; justify-content: center; }
+  /* 整块贴着栏顶排，富余空间留在栏底（对齐效果图），不在中段插 auto 空洞。 */
+  body.deck-on #tl-record { height: clamp(54px, 7.4vh, 64px); font-size: 17px; font-weight: 800; border-radius: 18px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+    background: var(--brand-red); border-color: var(--brand-red); color: var(--warm-white);
+    box-shadow: 0 10px 22px color-mix(in srgb, var(--brand-red) 24%, transparent); }
+  body.deck-on #tl-record::before { content: ''; width: 11px; height: 11px; border-radius: 50%; background: currentColor; flex: none; }
+  body.deck-on #tl-record:hover:not(:disabled) { background: color-mix(in srgb, var(--brand-red) 86%, #000); color: #fff; }
+  body.deck-on #tl-record[data-recording="true"] { background: var(--ink); border-color: var(--ink); color: #ff6b5c; }
+  body.deck-on #tl-record[data-recording="true"]::before { animation: recPulse 1.15s ease-in-out infinite; }
+  body.deck-on #tl-record[data-confirm="true"] { background: var(--brand-yellow); border-color: var(--brand-yellow); color: var(--ink); }
+  @keyframes recPulse { 50% { opacity: .3; transform: scale(.72); } }
+  @media (prefers-reduced-motion: reduce) { body.deck-on #tl-record[data-recording="true"]::before { animation: none; } }
+  .ctl-slot:empty { display: none; }
+  .deck-perf-state { display: flex; align-items: center; gap: 8px; flex: none; font-size: 12px; color: var(--muted);
+    padding: 2px 4px; border-radius: 12px; background: color-mix(in srgb, var(--brand-teal) 8%, var(--surface)); }
+  .deck-perf-state #cam-state { margin-left: 0; font-family: inherit; }
+  .deck-perf-state #cam-state[data-live="true"] { color: var(--teal-ink); font-weight: 650; }
+  /* §9：这块只要「时长 + 状态」。状态从那颗录制钮自己的实时标记推出来，绝不再第二处写一遍口径。 */
+  .deck-perf-state::after { content: '准备就绪'; }
+  #tl-record[data-recording="true"] ~ .deck-perf-state::after { content: '正在录制'; color: #ff6b5c; font-weight: 700; }
+  .mode-seg { display: flex; gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: 999px;
+    background: var(--paper); cursor: pointer; }
+  .mode-seg .seg { flex: 1; text-align: center; padding: 6px 4px; border-radius: 999px; font-size: 12.5px;
+    font-weight: 650; color: var(--muted); transition: background .16s, color .16s; white-space: nowrap; }
+  /* 组装台的浮动坞标题栏窄，分段器收到紧凑档，别把「启动摄像头」挤成两行 */
+  .camview .camhead .mode-seg .seg { flex: none; padding: 2px 6px; font-size: 11px; }
+  .mode-seg[data-hand-mode="digital"] .seg-d, .mode-seg[data-hand-mode="real"] .seg-r {
+    background: var(--warm-white); color: var(--teal-ink); box-shadow: 0 2px 8px var(--shadow-soft); }
+  /* 模块4：手部栏/演出栏的次级入口。DOM 里写在各栏最前，靠 order 排到被搬进来的控件之后 */
+  .deck-quick { order: 9; flex: none; align-self: stretch; justify-content: center; font-size: 12px; padding: 7px 10px; }
+  /* 空槽不占位：组装台时这些槽里没有节点（控件还在坞标题栏里），不能留一条 9px 的空隙 */
+  .ctl-slot { min-width: 0; }
+  body.deck-on .ctl-slot { display: flex; flex: none; }
+  body.deck-on #status { grid-template-rows: auto; height: 34px; min-height: 34px; padding: 2px 16px; }
+  /* 正式演影的影窗里不画编辑痕迹，也不画「手↔杆」的调试连线：选中框、零件边界、关节标记、缩放手柄、
+     连接虚线、映射提示层整层（§3/§10——影窗里那三根杆只由 §10 的连续杆线画一次）。
+     节点仍留在 DOM 里，只是不显示：探针按 #layer-gesture 取数值的口径不受影响。 */
+  body.deck-on #layer-selection, body.deck-on #layer-anchors, body.deck-on #layer-snap,
+  body.deck-on #layer-edit, body.deck-on #layer-gesture { display: none; }
+  /* §4/§8：调试读数搬进「设置 › 高级调试」——默认看不见，要查才查得到 */
+  .debug-slot { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px dashed var(--line); }
+  .debug-slot .pop-cap { color: var(--muted); }
+  .debug-slot #cam-readout { font-size: 11px; line-height: 1.5; color: var(--muted); white-space: normal; }
+  /* 模块4：折叠浮层。fixed 定位＝完全脱离栅格，展开不改影窗/操作台任何一块的矩形 */
+  .pop-panel { position: fixed; z-index: 60; display: none; flex-direction: column; gap: 9px; min-width: 214px;
+    padding: 11px 13px 12px; border: 1px solid var(--line); border-radius: 16px;
+    background: var(--warm-white); box-shadow: 0 14px 34px var(--shadow-strong); font-size: 12px; color: var(--muted); }
+  .pop-panel.is-open { display: flex; }
+  .pop-panel .pop-cap { font-size: 11px; font-weight: 760; letter-spacing: .1em; color: var(--red-ink); }
+  .pop-panel .slider { justify-content: space-between; gap: 8px; }
+  .pop-panel .slider input[type=range] { width: 104px; }
+  .pop-panel .camgain-row { width: auto; padding: 0; }
+  .pop-panel .tl-btn { justify-content: center; padding: 5px 10px; }
+  .pop-panel .chk { cursor: pointer; }
+
+  /* —— PART K §2/§6：布景面板。幕布底色 + 布景道具两档，走「换幕」这个已有入口，不加常驻按钮 —— */
+  #scene-panel { width: min(430px, 84vw); max-height: min(74vh, 620px); overflow-y: auto; overscroll-behavior: contain; gap: 8px; }
+  .scene-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .scene-cap { margin: 6px 1px 0; font-size: 11px; font-weight: 760; letter-spacing: .08em; color: var(--teal-ink); }
+  .scene-note { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+  /* PART 04 §5a：「拉一次幕」那枚按钮（.scene-pull）和它的原理说明整块下屏，幕布档只留「幕布底色」四张色卡。
+     PART 04 §3：面板标题行右端补一枚明确的「关闭」——关的只是面板，台上摆好的布景一件不动。 */
+  .pop-cap { display: flex; align-items: center; gap: 8px; }
+  .pop-cap .pop-x { margin-left: auto; border: 1px solid var(--line-soft); background: var(--surface); color: var(--muted);
+    border-radius: 999px; font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 3px 9px; cursor: pointer; }
+  .pop-cap .pop-x:hover { border-color: var(--red-line); color: var(--red-ink); background: var(--red-tint); }
+  .scene-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+  .scene-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .scene-card { display: grid; gap: 4px; padding: 5px; border: 1px solid var(--line-soft); border-radius: 14px; background: var(--surface); color: var(--ink); cursor: pointer; transition: border-color .16s, transform .16s, box-shadow .16s; }
+  .scene-card:hover { transform: translateY(-2px); border-color: var(--teal-line); box-shadow: 0 8px 18px var(--shadow-soft); }
+  .scene-card.on { border-color: var(--teal-line); background: var(--teal-tint); color: var(--teal-ink); }
+  .scene-card span { font-size: 11px; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+  .scene-card.is-basic { border-style: dashed; }
+  .scene-thumb { display: block; width: 100%; height: 46px; border-radius: 9px; background: linear-gradient(160deg, #fff7e6, #f0e0c2); }
+  .scene-grid-4 .scene-thumb { height: 40px; }
+  .scene-items { display: grid; gap: 6px; }
+  .scene-item { display: grid; gap: 5px; padding: 7px 8px; border: 1px solid var(--line-soft); border-radius: 14px; background: var(--surface); cursor: pointer; }
+  .scene-item.on { border-color: var(--red-line); background: var(--red-tint); }
+  .scene-item b { font-size: 12px; color: var(--ink); }
+  .scene-kind { font-size: 10.5px; color: var(--muted); }
+  .scene-ops { display: flex; flex-wrap: wrap; gap: 4px; }
+  .scene-op { border: 1px solid var(--line); border-radius: 9px; background: var(--paper); color: var(--ink); font-size: 11px; padding: 3px 7px; cursor: pointer; }
+  .scene-op:hover { background: var(--teal-tint); border-color: var(--teal-line); color: var(--teal-ink); }
+  .scene-empty { margin: 2px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+  #layer-scene-edit { pointer-events: none; }
+  .scene-box { fill: none; stroke: var(--teal-ink); stroke-width: 3; stroke-dasharray: 16 11; opacity: .7; }
+  .scene-edit.on .scene-box { stroke: var(--red-ink); stroke-width: 4; opacity: 1; }
+  .scene-tag { font-size: 23px; font-weight: 700; fill: var(--teal-ink); paint-order: stroke; stroke: rgba(255, 249, 239, .85); stroke-width: 6px; }
+  .scene-edit.on .scene-tag { fill: var(--red-ink); }
+  /* PART I §2：设置浮层里的骨架配色。圆点用颜色本身当图标，选中靠一圈描边而不是把点放大——
+     四档亮度差很多（暖金偏暗、荧光偏亮），只有外圈才能一眼看出当前是哪一档。 */
+  .skel-pal { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--muted); }
+  .skel-pal .pal-cap { letter-spacing: .06em; }
+  .skel-pal .pal-dots { display: flex; gap: 7px; margin-left: auto; }
+  .skel-dot { width: 17px; height: 17px; padding: 0; border: none; border-radius: 50%; background: var(--dot); cursor: pointer;
+    box-shadow: 0 0 0 1px var(--line), 0 0 7px 0 color-mix(in srgb, var(--dot) 45%, transparent); transition: transform .14s; }
+  .skel-dot:hover { transform: scale(1.14); }
+  .skel-dot.on { box-shadow: 0 0 0 2px var(--warm-white), 0 0 0 3.5px var(--ink), 0 0 9px 1px color-mix(in srgb, var(--dot) 65%, transparent); }
+  h2 { font-size: 12px; color: var(--red-ink); margin: 2px 0 10px; font-weight: 760; letter-spacing: .08em; }
+  .section-intro { color: var(--muted); font-size: 11px; margin: -3px 0 12px; white-space: normal; }
+
+  .lib-category { margin: 0 0 16px; }
+  .lib-category h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 11px; font-weight: 650; margin: 0 2px 7px; }
+  .lib-category h3 b { color: var(--red-ink); font-size: 13px; font-weight: 760; letter-spacing: .06em; }
+  .lib-category h3 em { font-style: normal; font-size: 10px; color: var(--muted); }
+  .lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+  .preset-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .brand-preset { display: grid; grid-template-rows: 64px auto; gap: 5px; align-items: center; min-width: 0; padding: 7px; }
+  .preset-thumb { display: block; width: 100%; height: 64px; object-fit: contain; }
+  /* PART K §1：「我的影人」这一档的成品没有缩略图字段，就用名字首字占位，不拿别的图冒充 */
+  .preset-letter { display: grid; place-content: center; height: 64px; border-radius: 14px; background: var(--teal-tint); color: var(--teal-ink); font-size: 24px; font-weight: 760; }
+  .library-filter { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; color: var(--ink); font-size: 12px; }
+  .library-filter select { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); padding: 5px 8px; }
+  .library-mode { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 5px; margin-bottom: 12px; }
+  .library-mode .edit-tab { padding-inline: 5px; white-space: nowrap; }
+  .library-mode .edit-tab.tier { grid-column: span 3; }
+  .library-mode .edit-tab.partview { grid-column: span 4; }
+  .tier-note { margin: 8px 2px 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+  .tier-note.miss { color: var(--red-ink); }
+  #library-start-blank { margin-bottom: 10px; }
+  .lib-item { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 9px; margin: 0; border: 1px solid var(--line-soft); border-radius: 18px; color: var(--muted); background: var(--surface); box-shadow: 0 7px 18px var(--shadow-soft); cursor: grab; user-select: none; transition: transform .16s, box-shadow .16s, border-color .16s; }
+  .lib-item:hover { transform: translateY(-2px); border-color: var(--teal-line); box-shadow: 0 12px 24px var(--shadow-soft); }
+  .lib-item:active { cursor: grabbing; transform: translateY(0); }
+  .lib-item:has(.lib-thumb) { text-align: center; }
+  .lib-thumb { width: 100%; height: 80px; object-fit: contain; background: var(--paper); border-radius: 14px; padding: 4px; flex: none; }
+  .lib-item span { display: grid; place-content: center; min-height: 2.7em; font-size: 11px; line-height: 1.35; color: var(--ink); overflow-wrap: anywhere; }
+  #lib-list.stage-locked { opacity: .42; pointer-events: none; filter: saturate(.35); }
+  .empty { color: var(--muted); padding: 14px; text-align: center; }
+
+  #custom-part { margin: 4px 0 16px; padding: 12px; border: 1px dashed var(--teal-line); border-radius: 20px; background: linear-gradient(135deg, var(--surface), var(--teal-tint)); }
+  /* PART 04 §3：我的素材的卡片（缩略图 + 名字 + 四个动作，全部摆在明面上） */
+  .mat-grid { display: grid; gap: 8px; margin-top: 10px; }
+  .mat-card { display: grid; grid-template-columns: 56px 1fr; gap: 8px; padding: 8px; border: 1px solid var(--line-soft); border-radius: 14px; background: var(--surface); }
+  .mat-thumb { width: 56px; height: 56px; object-fit: contain; border-radius: 10px; background: var(--warm-white); border: 1px solid var(--line-soft); }
+  .mat-thumb.lost { background: repeating-linear-gradient(135deg, var(--surface), var(--surface) 6px, var(--red-tint) 6px, var(--red-tint) 12px); }
+  .mat-body { display: grid; gap: 3px; min-width: 0; }
+  .mat-name { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mat-meta { font-size: 10.5px; color: var(--muted); }
+  .mat-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+  .mat-actions .char-btn { margin: 0; }
+  .mat-note { margin: 6px 0 0; padding: 7px 10px; border-radius: 14px; font-size: 11.5px; line-height: 1.5; background: var(--yellow-tint); border: 1px solid var(--yellow-line); color: var(--yellow-ink); }
+  .mat-note.bad { background: var(--red-tint); border-color: var(--red-line); color: var(--red-ink); }
+  #custom-file-btn { width: 100%; justify-content: center; background: var(--teal-tint); color: var(--teal-ink); border-color: var(--teal-line); padding: 7px 10px; }
+
+  .prop-card { padding: 12px; border-radius: 22px; background: var(--surface); box-shadow: 0 8px 20px var(--shadow-soft); margin-bottom: 10px; }
+  .prop-name { font-size: 16px; font-weight: 760; color: var(--ink); margin-bottom: 8px; overflow-wrap: anywhere; }
+  .prop-row { display: flex; align-items: center; gap: 7px; padding: 5px 0; border-bottom: 1px solid var(--line-soft); }
+  .prop-row:last-child { border-bottom: none; }
+  .prop-row > span:first-child { min-width: 54px; color: var(--muted); font-size: 11px; }
+  .prop-row b { font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; margin-left: auto; }
+  .prop-row .rotate-btn + b, .prop-row input + b { margin-left: 0; }
+  .rot-input { width: 64px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 3px 6px; }
+  .role-select { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 3px 6px; }
+  .rotate-btn { width: 28px; height: 28px; background: var(--red-tint); color: var(--red-ink); border: 1px solid var(--red-line); border-radius: 10px; cursor: pointer; font-size: 15px; }
+  .rotate-btn:hover:not(:disabled) { background: var(--red-line); }
+  .rotate-btn.mode-btn { width: auto; padding: 0 9px; font-size: 12px; }
+  .warn { color: var(--red-ink); } .pass { color: var(--teal-ink); } .fail { color: var(--red-ink); }
+
+  details.advanced-settings { margin: 12px 0; border-radius: 20px; background: var(--surface); border: 1px solid var(--line-soft); overflow: hidden; }
+  details.advanced-settings > summary { list-style: none; cursor: pointer; padding: 10px 12px; color: var(--teal-ink); font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  details.advanced-settings > summary::-webkit-details-marker { display: none; }
+  details.advanced-settings > summary::after { content: "展开"; font-size: 10px; color: var(--muted); font-weight: 500; }
+  details.advanced-settings[open] > summary::after { content: "收起"; }
+  details.advanced-settings > summary:hover { background: var(--teal-tint); }
+  .advanced-body { padding: 2px 12px 12px; border-top: 1px solid var(--line-soft); }
+  .advanced-body .prop-row { padding: 7px 0; }
+  .advanced-body .mount-box { margin-top: 8px; }
+  .mount-box { margin-top: 10px; padding: 10px; border: 1px solid var(--line-soft); border-radius: 18px; color: var(--muted); font-size: 12px; background: var(--surface); }
+  .mount-box p, .char-hint { white-space: normal; }
+  .unmount-btn { margin: 5px 6px 0 0; padding: 5px 10px; background: var(--red-tint); color: var(--red-ink); border: 1px solid var(--red-line); border-radius: 11px; cursor: pointer; font-size: 12px; }
+  .unmount-btn:hover:not(:disabled) { background: var(--red-line); }
+  .delete-btn { display: block; margin-top: 10px; width: 100%; background: var(--red-tint); color: var(--red-ink); border-color: var(--red-line); }
+  .delete-btn:hover:not(:disabled) { background: var(--red-line); color: var(--red-ink); }
+  .joint-btn { background: var(--surface); color: var(--ink); border-color: var(--line); }
+  .joint-btn:hover:not(:disabled) { background: #fff; color: var(--teal-ink); border-color: var(--teal-line); }
+
+  /* 造影台三个编辑态：页签贴在属性面板顶部，卡片复用 .prop-card/.prop-row 皮肤 */
+  .edit-tabs { display: flex; gap: 5px; margin-bottom: 10px; padding: 4px; border-radius: 16px; background: var(--surface); }
+  .edit-tab { flex: 1; padding: 6px 4px; border: none; border-radius: 12px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 650; cursor: pointer; white-space: nowrap; }
+  .edit-tab:hover { background: var(--red-tint); color: var(--ink); }
+  .edit-tab.on { background: var(--red-tint); color: var(--red-ink); box-shadow: inset 0 0 0 1px var(--red-line); }
+  .edit-card { border-left: 3px solid var(--red-line); }
+  .prop-note { color: var(--muted); font-size: 11px; line-height: 1.55; padding: 4px 0; white-space: normal; }
+  .prop-inline { display: flex; align-items: center; gap: 5px; margin-left: auto; }
+  .chk-label { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink); margin-left: auto; }
+  .slot-row { flex-wrap: wrap; }
+  .slot-row.has-sel { background: var(--teal-tint); border-radius: 10px; }
+  .slot-dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--warm-white); box-shadow: 0 0 0 1px var(--line); cursor: pointer; padding: 0; }
+  .slot-dot.on { box-shadow: 0 0 0 2px var(--ink); transform: scale(1.12); }
+  .slot-warn { color: var(--red-ink); font-size: 10px; font-style: normal; margin-left: 6px; }
+  .warn-text { color: var(--red-ink); }
+  .unmount-btn.on { background: var(--red-tint); color: var(--red-ink); border-color: var(--red-line); }
+  /* PART 03 §5：待确认的删除——第一下之后这颗按钮自己变成「再点一次：断开 N 处」，深红实心才敢按第二下 */
+  .unmount-btn.armed { background: var(--brand-red); color: var(--warm-white); border-color: var(--red-ink); font-weight: 700; }
+  #layer-edit .joint-marker, #layer-edit .rod-root, #layer-edit .ctl-dot { cursor: grab; }
+  #layer-edit .ctl-dot:hover, #layer-edit .joint-marker:hover { filter: brightness(1.08); }
+  #layer-edit .joint-marker.snapped circle:first-child, #layer-edit .rod-root.snapped { stroke: #f4c456; stroke-width: 4; }
+  .edit-note { margin: 8px 0 2px; padding: 7px 10px; border-radius: 14px; background: var(--yellow-tint); border: 1px solid var(--red-line); color: var(--yellow-ink); font-size: 11.5px; line-height: 1.5; white-space: normal; }
+  .part-operations { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .part-operations .unmount-btn { margin: 0; }
+  /* PART 04 §2：基础图形的色板与浓淡（只给代码绘制的形状件，正式素材不动原画配色） */
+  .shape-style { margin-top: 10px; padding: 8px 9px 9px; border: 1px solid var(--line-soft); border-radius: 10px; background: var(--red-tint); }
+  .shape-style-title { margin: 0 0 6px; font-size: 11px; color: var(--muted); }
+  .shape-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+  .shape-swatch { width: 26px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--sw); cursor: pointer; }
+  .shape-swatch:hover { transform: translateY(-1px); }
+  .shape-swatch.on { box-shadow: 0 0 0 2px var(--warm-white), 0 0 0 4px var(--sw); }
+  .shape-alpha { margin-top: 9px; width: 100%; justify-content: space-between; color: var(--muted); }
+  .shape-alpha input[type=range] { flex: 1; min-width: 0; }
+  .snap-toggle { margin-top: 10px; color: var(--ink); }
+  .assembly-part-select { margin-bottom: 10px; }
+  .assembly-part-select select { flex: 1; min-width: 0; }
+  .edit-card .prop-row { flex-wrap: wrap; }
+  .assembly-check { border: 1px solid var(--red-line); color: var(--red-ink); }
+  .assembly-check p { margin-top: 4px; }
+  .assembly-issue { fill: none; stroke: #D03824; stroke-width: 4; stroke-dasharray: 12 7; }
+  .connection-line { stroke: #2C665A; stroke-width: 3; stroke-dasharray: 8 5; pointer-events: none; }
+  .connection-target, .connection-picked { stroke: #2C665A; stroke-width: 2.5; fill: #FFF9EF; cursor: crosshair; }
+  .connection-picked { fill: #F0BE4B; }
+
+  .tl-btn { border: 1px solid var(--line); border-radius: 12px; padding: 5px 10px; background: var(--surface); color: var(--ink); font-size: 12px; cursor: pointer; transition: transform .14s, background .14s, color .14s, box-shadow .14s; }
+  .tl-btn:hover:not(:disabled) { background: #fff; color: var(--red-ink); transform: translateY(-1px); box-shadow: 0 6px 16px var(--shadow-soft); }
+  .tl-btn:disabled { color: var(--muted); cursor: not-allowed; opacity: .55; background: var(--paper); }
+  #mode-toggle { background: var(--teal-ink); border-color: var(--teal-ink); color: var(--warm-white); font-weight: 700; padding: 6px 13px; }
+  #mode-toggle:hover { box-shadow: 0 0 0 2px var(--teal-line); }
+  /* 底栏是「不许压窄折行」的硬约束区：按钮一加高，容器跟着超 28px 就整排被判读不出来。这里锁死单项高度。 */
+  #status .tl-btn { height: 26px; line-height: 1.2; padding: 0 10px; }
+  #mode-toggle.stage-on { background: var(--teal-tint); border-color: var(--teal-line); color: var(--teal-ink); }
+  .chk { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  .chk input { accent-color: var(--teal-ink); }
+  .slider { display: inline-flex; align-items: center; gap: 6px; }
+  .slider input[type=range] { width: 86px; accent-color: var(--brand-red); }
+  .slider output { color: var(--ink); font-variant-numeric: tabular-nums; min-width: 26px; }
+  #st-mode[data-stage=true] { color: var(--teal-ink); font-weight: 650; }
+
+  #char-save { display: flex; gap: 8px; margin-bottom: 10px; }
+  .char-name { flex: 1; min-width: 0; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 6px 9px; }
+  .char-item { display: flex; align-items: center; gap: 7px; padding: 8px 10px; border: 1px solid var(--line-soft); border-radius: 16px; margin-bottom: 7px; font-size: 12px; background: var(--surface); box-shadow: 0 5px 14px var(--shadow-soft); }
+  /* 这条原本是给旧版「一行一个成品」的扁列表写的。卡化之后 .char-item 全是 .ws-card，
+     若还按后代匹配，`.ws-acts` 里那颗包着「更多」的 span 会被 flex:1+min-width:0+overflow:hidden 压成 0 宽、按钮整个看不见。
+     所以把省略号规则收到标题行里，动作区的盒子不再受它管。 */
+  .ws-card-head span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-weight: 600; }
+  .char-item.on { border-color: var(--teal-line); background: var(--teal-tint); }
+  .char-item i { font-style: normal; color: var(--muted); font-size: 11px; }
+  .char-btn { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 3px 8px; font-size: 11px; cursor: pointer; }
+  .char-btn:hover:not(:disabled) { color: var(--teal-ink); border-color: var(--teal-line); background: #fff; }
+  .char-btn:disabled { color: var(--muted); cursor: not-allowed; opacity: .55; }
+  .char-btn.on { background: var(--teal-ink); color: #fff; border-color: transparent; }
+  .char-hint { color: var(--muted); font-size: 11px; line-height: 1.55; padding-top: 4px; white-space: normal; }
+
+  .phase-panel { position: fixed; top: 72px; right: 18px; bottom: 80px; width: min(400px, calc(100vw - 36px)); z-index: 28; display: none; flex-direction: column; gap: 14px;
+    padding: 20px; border: 1px solid var(--surface); border-radius: 28px; background: var(--paper); box-shadow: 0 24px 60px var(--shadow-strong); overflow: auto; }
+  body.capture-open .phase-panel { display: flex; }
+  .phase-panel-head { display: flex; align-items: flex-start; gap: 12px; }
+  .phase-panel-head h2 { margin: 0; color: var(--red-ink); font-size: 17px; letter-spacing: .08em; }
+  .phase-panel-head p { color: var(--muted); font-size: 12px; margin-top: 4px; white-space: normal; }
+
+  /* ===== PART J §4/§5：造影台只留「创作」该有的东西 =====
+     换幕/转身/灯影/设置/开始录制/录制时长都属于「台上」，在造影台一律不上屏（节点仍在，登台原样回来）。
+     「留影」浮层不在这条里：它从哪个阶段都能点开（顶部导航），.phase-panel 自己有 capture-open 那道闸，
+     在这里再砍一刀等于把「保存导出」这一阶段在造影台里弄没。底层功能一个没删。 */
+  body:not(.deck-on) #mode-controls, body:not(.deck-on) #tl-controls { display: none; }
+  /* PART 03 §1：造影台整条底栏不上屏，栅格那一行收成 0——画布与左右面板因此各多出原来被状态栏吃掉的高度。 */
+  body:not(.deck-on) { grid-template-rows: 58px minmax(0, 1fr) 0; }
+  body:not(.deck-on) #status { display: none; }
+  /* 唯一的登台入口：钉在素材栏底部，滚到哪儿都在手边。以前它在底栏挤成 20px 小胶囊，和三张卡片抢注意力。 */
+  .lib-stage-btn { display: block; width: 100%; margin-top: 14px; padding: 12px 10px; font-size: 15px; font-weight: 700;
+    letter-spacing: .14em; border: 1px solid var(--red-line); border-radius: 14px; background: var(--brand-red);
+    color: var(--warm-white); box-shadow: 0 -10px 22px var(--paper), 0 6px 16px var(--shadow-soft); cursor: pointer;
+    position: sticky; bottom: 0; z-index: 4; transition: transform .16s, filter .16s; }
+  .lib-stage-btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06); }
+  /* 内容不足一栏时把它推到底；超出时 auto 自动收成 0，靠上面那条 sticky 继续钉在栏底 */
+  #lib > .lib-stage-btn { margin-top: auto; }
+  .lib-stage-btn:disabled { background: var(--surface); color: var(--muted); border-color: var(--line); cursor: not-allowed; box-shadow: none; }
+  /* 登台后这枚搬到右下「演出控制」，尺寸跟着那块的小胶囊走，不再撑满一栏 */
+  body.deck-on #mode-toggle { position: static; width: auto; margin: 0; padding: 0 10px; height: 28px; font-size: 12px;
+    letter-spacing: .04em; border-radius: 12px; background: var(--surface); color: var(--ink); border-color: var(--line); box-shadow: none; }
+  .props-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .props-head h2 { margin: 0; }
+
+  /* 三根杆＝三张整卡（点卡片任意处即选中这根），不是原来那一排 18px 小圆点 */
+  .rod-cards { display: flex; flex-direction: column; gap: 7px; margin: 2px 0 10px; }
+  .rod-card { --rod-color: var(--brand-red); display: grid; grid-template-columns: 16px minmax(0,1fr) auto; align-items: center;
+    gap: 3px 8px; padding: 8px 10px; border: 1px solid var(--line); border-left: 4px solid var(--rod-color); border-radius: 12px;
+    background: var(--surface); cursor: pointer; transition: background .14s, box-shadow .14s, border-color .14s; }
+  .rod-card:hover { background: var(--paper); }
+  .rod-card:focus-visible { outline: 2px solid var(--rod-color); outline-offset: 1px; }
+  .rod-card.on { border-color: var(--rod-color); box-shadow: inset 0 0 0 1px var(--rod-color), 0 4px 14px var(--shadow-soft); background: var(--warm-white); }
+  .rod-card .slot-dot { grid-row: 1 / 3; align-self: start; margin-top: 2px; width: 16px; height: 16px; border-radius: 50%; border: none; padding: 0; background: var(--rod-color); }
+  .rod-card:not(.on) .slot-dot { opacity: .55; }
+  .rod-card .rc-name { grid-column: 2; grid-row: 1; font-size: 13px; font-weight: 700; color: var(--ink); }
+  .rod-card .rc-finger { grid-column: 3; grid-row: 1; font-size: 11px; color: var(--muted); margin-left: 0; font-weight: 400; text-align: right; }
+  .rod-card .rc-state { grid-column: 2; grid-row: 2; font-size: 11.5px; color: var(--muted); text-align: left; min-width: 0; }
+  .rod-card.bound .rc-state { color: var(--teal-ink); }
+  .rod-card .rc-btn { grid-column: 3; grid-row: 2; justify-self: end; }
+  .rod-card .slot-warn { grid-column: 2 / 4; margin-left: 0; }
+  .rod-card.has-sel { background: var(--red-tint); }
+  .rc-btn { padding: 4px 9px; font-size: 11.5px; border-radius: 10px; white-space: nowrap; }
+  .rc-primary { background: var(--red-tint); color: var(--red-ink); border-color: var(--red-line); }
+  .rc-actions { justify-content: flex-start; }
+  details.rod-adv { margin-top: 8px; border-top: 1px dashed var(--line); padding-top: 7px; }
+  details.rod-adv > summary { cursor: pointer; color: var(--muted); font-size: 11.5px; list-style: none; }
+  details.rod-adv > summary::-webkit-details-marker { display: none; }
+  details.rod-adv > summary::before { content: '▸ '; }
+  details.rod-adv[open] > summary::before { content: '▾ '; }
+  /* × 这个字形比内容盒宽，不给横向内边距就会自己溢出（盘点里唯一一处按钮内部滚动） */
+  .capture-close { margin-left: auto; border: 0; background: transparent; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; padding: 2px 10px; }
+  .capture-close:hover { color: var(--brand-red); }
+  .capture-section { padding: 14px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line-soft); }
+  .capture-section h3 { font-size: 13px; color: var(--teal-ink); margin-bottom: 9px; }
+  .capture-actions { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+
+  .guide-scrim { position: fixed; inset: 0; background: color-mix(in srgb, var(--warm-white) 82%, transparent); display: flex; align-items: center; justify-content: center; z-index: 40; }
+  .guide-card { max-width: 560px; margin: 20px; padding: 22px 24px; background: var(--surface); border: 1px solid var(--surface); border-radius: 24px; color: var(--ink); font-size: 14px; line-height: 1.75; box-shadow: 0 24px 60px var(--shadow-strong); }
+  .guide-card b { color: var(--red-ink); }
+  .guide-card p { margin: 8px 0; }
+  .guide-x { float: right; background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; }
+  .guide-x:hover { color: var(--brand-red); }
+
+  .camview { position: fixed; right: 316px; bottom: 76px; z-index: 14; width: min(320px, 44vw); padding: 8px;
+    background: var(--warm-white); border: 1px solid var(--surface); border-radius: 20px; box-shadow: var(--shadow); }
+  .camview .camhead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 2px 3px 7px; font-size: 12px; color: var(--ink);
+    cursor: move; touch-action: none; user-select: none; }
+  .camview .camhead b { font-size: 12.5px; letter-spacing: .05em; }
+  .camview .camhead button { padding: 3px 8px; font-size: 11px; line-height: 1.4; border-radius: 9px; }
+  .camdot { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); box-shadow: 0 0 0 3px var(--line-soft); }
+  .camview.live .camdot { background: var(--brand-teal); box-shadow: 0 0 0 3px var(--teal-tint); animation: campulse 1.6s ease-in-out infinite; }
+  .camview.err .camdot { background: var(--brand-red); box-shadow: 0 0 0 3px var(--red-line); }
+  @keyframes campulse { 50% { box-shadow: 0 0 0 6px var(--line-soft); } }
+  .camstate { margin-left: auto; font: 11px monospace; color: var(--muted); }
+  .camstage { position: relative; border-radius: 14px; overflow: hidden; background: var(--paper); }
+  .camstage video { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; transform: scaleX(-1); }
+  .camstage canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .camview.live #cam-skeleton { z-index: 21; }
+  /* PART 03 §5：跨区域杆线画在 body 上的一整块全屏 canvas。它在 #canvas 那块 SVG 之外，
+     recorder.js 只序列化 #canvas，所以正式演出视频天生没有这一层；也正因为它铺满整页，
+     跨「舞台→操作台」那一段不会被 .camstage 的 overflow:hidden 裁掉。 */
+  #xregion { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 20; pointer-events: none; }
+  body:not(.deck-on) #xregion { display: none; }
+  /* PART C §1：摄像头是「演影阶段」的事。造影／留影这两档既没有控制面板，也不许留着实时窗、
+     数字手部骨架、识别状态和杆线——这里补的是显示层这道闸，流的释放在 main.js 里做。
+     .cam-only 是设置浮层里那几行手势专属控件（跟随／灵敏度／提示／杆线）。 */
+  body:not(.deck-on) #cam-view, body.capture-open #cam-view,
+  body:not(.deck-on) #cam-float, body.capture-open #cam-float,
+  body:not(.deck-on) #layer-gesture, body.capture-open #layer-gesture,
+  body:not(.deck-on) #xregion, body.capture-open #xregion,
+  body:not(.deck-on) .cam-only, body.capture-open .cam-only { display: none !important; }
+  /* 双显示模式：实拍＝现状一字不动；骨架＝摄像头像素遮掉，只留线骨与三杆色，真画面缩成角落小窗可对照。
+     两种模式共用同一个 <video>（srcObject 不换），所以切换不重启识别、不松手、不断录制。 */
+  #cam-pip { display: none; position: absolute; inset: auto 6px 6px auto; width: 34%; height: auto; aspect-ratio: 16/9;
+    border-radius: 10px; border: 1px solid rgba(255,255,255,.3); box-shadow: 0 3px 10px rgba(0,0,0,.32); }
+  .camview[data-hand-mode="digital"] .camstage { background: #12332f; }
+  .camview[data-hand-mode="digital"] #cam-video { opacity: 0; }
+  .camview[data-hand-mode="digital"] #cam-pip { display: block; pointer-events: auto; cursor: pointer; }
+  .camview.pip-hidden #cam-pip { display: none; }
+  .camview[data-hand-mode="digital"] .camoff { background: radial-gradient(120% 90% at 50% 0%, #1d4f4a 0%, #0d2622 72%); }
+  .camview[data-hand-mode="digital"] .camoff p { color: #cfe3dc; }
+  .camoff { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 9px; padding: 12px; text-align: center; background: radial-gradient(120% 90% at 50% 0%, var(--surface) 0%, var(--paper) 72%); }
+  .camoff p { margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--muted); }
+  .camview.live .camoff { display: none; }
+  .camview.collapsed .camstage, .camview.collapsed .camtag { display: none; }
+  .camview .camtag { display: block; font-size: 10.5px; line-height: 1.5; color: var(--muted); padding: 6px 2px 0; }
+  #cam-readout { display: block; font-size: 11px; line-height: 1.5; color: var(--ink); padding: 4px 2px 0; }
+  .camgain-row { width: 100%; justify-content: flex-start; gap: 8px; padding: 6px 2px 0; font-size: 11.5px; color: var(--muted); }
+  .camgain-row input[type=range] { width: 120px; }
+
+  @media (max-width: 1300px) {
+    body { grid-template-columns: 224px minmax(0,1fr) 272px; }
+    .phase-btn small { display: none; }
+    .camview { right: 288px; }
+  }
+  @media (max-width: 1080px) {
+    body { grid-template-columns: 190px minmax(0,1fr) 240px; }
+    .tool-btn { padding: 6px 8px; }
+    #tl-length { display: none; }
+    /* 中央列继续吃大头：辅助列收到 15fr，绝不为侧栏压影窗 */
+    body.deck-on { grid-template-columns: minmax(150px, 15fr) minmax(0, 70fr) minmax(150px, 15fr); }
+    body.deck-on #deck-cam, body.deck-on #deck-roster { margin-left: 10px; margin-right: 10px; }
+    body.deck-on #stage { margin-left: 10px; margin-right: 10px; }
+    body.deck-on #deck-hand { margin-left: 10px; margin-right: 10px; }
+  }
+  @media (max-width: 850px) {
+    .brand-logo { height: 36px; }
+    /* 窄屏把素材库挪到舞台下方整行，右侧只剩属性面板：可伸缩的那一列必须给舞台，
+       照抄宽屏的「窄列在前」会把 1920×1080 画布压进 170px 沟里。属性面板保持 240px（200px 会切掉「拖旋」）。 */
+    body { grid-template-columns: minmax(0,1fr) 248px; grid-template-rows: 54px minmax(260px,1fr) auto auto; grid-template-areas: "header header" "stage props" "lib lib" "status status"; }
+    #lib { border-right: none; border-top: 1px solid var(--line); max-height: 230px; }
+    #stage { grid-column: 1 / 2; }
+    .lib-grid { grid-template-columns: repeat(4, minmax(82px,1fr)); }
+    .camview { right: 256px; width: min(280px, 50vw); }
+    /* 底栏两列并排在这里必然挤爆（录制组要 530px）：改成三行竖排+横向可滚，控件全部够得着。 */
+    #status { grid-template-columns: minmax(0,1fr); grid-template-rows: repeat(3, auto); height: auto; min-height: 62px; align-content: start; overflow-x: auto; }
+    /* 单列时显式落位全部收回第 1 列、行交给自动排布，否则宽屏那套 grid-column 会凭空造出第二列把控件挤出可滚区 */
+    #mode-controls, #tl-controls { grid-column: 1; grid-row: auto; }
+    body:not(.deck-on) { grid-template-rows: 54px minmax(260px,1fr) auto 0; }
+    #mode-controls, #tl-controls { overflow: visible; }
+    .phase-panel { top: 64px; right: 10px; left: 10px; width: auto; bottom: 72px; border-radius: 24px; }
+    /* 窄到 850 以下，中央两栏摊成上下两行，四块外围一律浮起来：
+       再切三列会把 1920×1080 的影窗压进沟里，而浮层不抢栅格。 */
+    body.deck-on { grid-template-columns: minmax(0, 1fr); grid-template-rows: 54px minmax(0, 1fr) minmax(208px, 34vh) 32px; grid-template-areas: "header" "stage" "hand" "status"; }
+    body.deck-on .deck-zone { position: fixed; z-index: 24; margin: 0; box-shadow: var(--shadow); }
+    body.deck-on #deck-cam { left: 10px; top: 64px; width: 196px; }
+    body.deck-on #deck-left { left: 10px; bottom: 44px; width: 196px; }
+    body.deck-on #deck-roster { right: 10px; top: 64px; width: 196px; max-height: 40vh; overflow-y: auto; }
+    body.deck-on #deck-right { right: 10px; bottom: 44px; width: 196px; }
+    body.deck-on #status { grid-template-rows: repeat(2, auto); height: auto; min-height: 34px; align-content: start; }
+    body.deck-on #cam-float { width: min(168px, 42vw); }
+  }
+  @media (max-width: 640px) {
+    body { grid-template-columns: 1fr; grid-template-rows: auto minmax(280px, 54vh) auto auto auto; grid-template-areas: "header" "stage" "props" "lib" "status"; height: auto; overflow: auto; }
+    #app-header { position: sticky; top: 0; flex-wrap: wrap; height: auto; min-height: 54px; }
+    .phase-nav { order: 3; width: 100%; margin-left: 0; }
+    .header-tools { margin-left: auto; }
+    #lib, #props { max-height: none; overflow: visible; border-left: none; border-top: 1px solid var(--line); }
+    /* 底栏 sticky 会浮在内容上：给最末行留出它自己的高度，滚到底时最后一张卡片不会被永久遮住。
+       PART 03 §1 之后造影台没有底栏了，这笔留白只给台上，否则素材栏末尾凭空多出一截空口。 */
+    body.deck-on #lib { padding-bottom: 104px; }
+    body.deck-on { scroll-padding-bottom: 104px; }
+    #stage { grid-column: 1; }
+    .lib-grid { grid-template-columns: repeat(auto-fill, minmax(96px,1fr)); }
+    #status { position: sticky; bottom: 0; grid-template-columns: minmax(0,1fr); grid-template-rows: repeat(3, auto); height: auto; min-height: 62px; overflow-x: auto; }
+    /* 整页随文档滚动时，钉在素材栏底部等于压在 sticky 底栏上——这一档让它老老实实排在素材末尾 */
+    .lib-stage-btn { position: static; }
+    .camview { position: sticky; right: auto; bottom: auto; left: 8px; width: calc(100% - 16px); max-width: none; margin: 8px; }
+    .phase-panel { position: fixed; inset: 68px 8px 8px; border-radius: 24px; }
+    .capture-actions { grid-template-columns: 1fr; }
+    /* 手机档（非本轮目标，只保证够得着）：核心两行在上，四块外围按「摄像头→影人→舞台→演出」顺序竖排，
+       整页随文档滚动；底栏保持 sticky 浮着——让控件跟着文档底走，等于把它们埋得更深。 */
+    body.deck-on { grid-template-rows: auto minmax(240px, 46vh) minmax(220px, 38vh) auto auto auto auto auto;
+      grid-template-areas: "header" "stage" "hand" "cam" "roster" "stagectl" "perf" "status"; }
+    body.deck-on .deck-zone { position: static; width: auto; max-height: none; overflow: visible; margin: 0 8px 8px; box-shadow: none; }
+    body.deck-on #stage { grid-column: 1; }
+    body.deck-on #status { position: sticky; bottom: 0; }
+    body.deck-on #cam-view .camstage { flex: none; }
+    body.deck-on #cam-view .camstage video { height: auto; aspect-ratio: 16/9; }
+    body.deck-on #cam-float { left: 8px !important; top: auto !important; right: auto; bottom: 74px; width: min(168px, 52vw); }
+  }
+
+  /* ===== PART 05 §1：「留影」＝整页「我的影坊」，不再浮在舞台右上角 =====
+     面板节点（#capture-panel）与那道 body.capture-open 闸原样保留，改的只是它落在哪儿：
+     进影坊时素材栏／舞台／属性栏／底栏／摄像头全部收起，顶部品牌导航与正式 LOGO 留在原位，
+     影坊占满 header 以下整行并自己滚动。离开影坊（点造影/演影/×）一切原样回来。 */
+  body.capture-open { grid-template-columns: minmax(0, 1fr); grid-template-rows: 58px minmax(0, 1fr);
+    grid-template-areas: "header" "workshop"; height: 100vh; overflow: hidden; }
+  /* #deck 摊平成 contents：五块 deck-zone 会各自认领 grid-area。演影档进影坊时若不把 #deck 整块摘掉，
+     那些在新栅格里找不到同名区域的 zone 会凭空撑出隐式列/行，把影坊挤成 1116px 的窄条（实测）——所以连 #deck 一起收。 */
+  body.capture-open #lib, body.capture-open #stage, body.capture-open #props, body.capture-open #status,
+  body.capture-open #deck,
+  body.capture-open .camview, body.capture-open #cam-float, body.capture-open #xregion,
+  body.capture-open #layer-gesture, body.capture-open .cam-only { display: none !important; }
+  body.capture-open #capture-panel { grid-area: workshop; position: static; inset: auto; width: auto; bottom: auto;
+    right: auto; top: auto; max-width: none; margin: 0; padding: 22px clamp(16px, 4vw, 54px) 54px;
+    border: none; border-radius: 0; background: transparent; box-shadow: none; overflow: auto; display: block; }
+  .workshop-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px;
+    padding-bottom: 12px; border-bottom: 2px solid var(--line); }
+  .workshop-head h2 { margin: 0; color: var(--red-ink); font-size: 25px; letter-spacing: .1em; }
+  .workshop-head p { margin: 6px 0 0; color: var(--muted); font-size: 12.5px; max-width: 62ch; white-space: normal; }
+  .workshop-head-act { display: flex; align-items: center; gap: 8px; flex: none; }
+  .ws-tabs { display: flex; gap: 8px; margin: 16px 0 4px; }
+  .ws-tab { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px;
+    padding: 9px 20px; font-size: 14px; font-weight: 650; letter-spacing: .06em; cursor: pointer; transition: background .16s, color .16s, transform .16s; }
+  .ws-tab:hover { transform: translateY(-1px); background: var(--paper); }
+  .ws-tab.on { background: var(--brand-red); border-color: var(--red-line); color: var(--warm-white); box-shadow: 0 6px 16px var(--shadow-soft); }
+  .ws-pane { display: none; }
+  .ws-pane.on { display: block; }
+  .ws-section-head { margin: 14px 0 12px; }
+  .ws-section-head h3 { margin: 0; font-size: 16px; letter-spacing: .08em; color: var(--ink); }
+  .ws-section-head p { margin: 4px 0 0; color: var(--muted); font-size: 12px; white-space: normal; }
+  .ws-empty { color: var(--muted); font-size: 12.5px; border: 1px dashed var(--line); border-radius: 18px;
+    padding: 22px 18px; text-align: center; background: var(--surface); }
+  .ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 14px; margin: 6px 0 12px; }
+  /* 影人卡＝封面 + 名字 + 一行元信息 + 常用动作；低频动作（复制/改名/删除）收进「更多」 */
+  .ws-card { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line-soft); border-radius: 20px;
+    background: var(--warm-white); box-shadow: 0 8px 20px var(--shadow-soft); padding: 12px; }
+  .ws-card.on { border-color: var(--teal-line); box-shadow: inset 0 0 0 1px var(--teal-line), 0 8px 20px var(--shadow-soft); }
+  .ws-thumb { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; border-radius: 14px; background: var(--paper);
+    border: 1px solid var(--line-soft); }
+  .ws-thumb.lost { background: repeating-linear-gradient(45deg, var(--paper), var(--paper) 8px, var(--line-soft) 8px, var(--line-soft) 16px); }
+  .ws-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .ws-card-head b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ws-card-head i { font-style: normal; color: var(--muted); font-size: 11px; flex: none; }
+  .ws-meta { color: var(--muted); font-size: 11.5px; }
+  .ws-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+  /* 卡里的动作按钮不许被压扁：压扁后「更多」会溢出卡片边界被裁掉，宁可换一行也要枚枚完整够得着 */
+  .ws-acts > button, .ws-acts > .ws-more > button { flex: none; white-space: nowrap; }
+  .ws-more { position: relative; }
+  /* 浮层按「更多」那颗的左缘起（不是右缘）：那颗已经换到第二行贴着卡片左内边距，
+     再按 right:0 展开会把 148px 的菜单甩到卡片外面去。向上开，别把下面的卡片压住。 */
+  .ws-more-pop { position: absolute; z-index: 6; left: 0; bottom: 30px; display: none; flex-direction: column; gap: 6px;
+    width: max-content; min-width: 148px;
+    padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--warm-white); box-shadow: 0 12px 26px var(--shadow-strong); }
+  .ws-more.open .ws-more-pop { display: flex; }
+  .ws-gen { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; align-items: end;
+    border: 1px solid var(--line-soft); border-radius: 20px; padding: 14px; background: var(--surface); margin-bottom: 14px; }
+  .ws-gen label { display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: var(--muted); }
+  .ws-gen-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; grid-column: 1 / -1; }
+  .ws-gen-cap { font-size: 11.5px; color: var(--muted); }
+  .ws-bgs { display: flex; gap: 7px; }
+  .ws-bg { width: 40px; height: 54px; border-radius: 9px; border: 2px solid var(--line); cursor: pointer; padding: 0; background-size: cover; background-position: center; }   // PART 06 §4：竖版小卡＝三套正式纹样的实际缩略图，不是纯色圆点
+  .ws-bg.on { border-color: var(--ink); box-shadow: 0 0 0 2px var(--warm-white) inset; }
+  .ws-preview { margin: 4px 0 14px; }
+  .ws-preview img { display: block; width: min(360px, 100%); border-radius: 18px; border: 1px solid var(--line);
+    box-shadow: 0 12px 28px var(--shadow-strong); background: var(--paper); }
+  .ws-preview-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+  @media (max-width: 850px) {
+    body.capture-open { grid-template-rows: 54px minmax(0, 1fr); }
+    .workshop-head { flex-direction: column; align-items: flex-start; }
+    .ws-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+  }
+</style>
+<link rel="stylesheet" href="workshop-look.css">
+</head>
+<body>
+  <!-- PART 05 §1：边角纹样层（纯装饰，aria-hidden＋pointer-events:none，不参与任何交互与命中测试） -->
+  <div id="brand-corner" aria-hidden="true">
+    <img class="bc bc-tr1" src="assets/brand/pattern/motif-medallion-gold.png" alt="">
+    <img class="bc bc-tr2" src="assets/brand/pattern/motif-trefoil-teal.png" alt="">
+    <img class="bc bc-bl1" src="assets/brand/pattern/motif-medallion-red.png" alt="">
+    <img class="bc bc-bl2" src="assets/brand/pattern/motif-cloud-red.png" alt="">
+    <img class="bc bc-bl3" src="assets/brand/pattern/motif-trefoil-teal.png" alt="">
+    <img class="bc bc-br1" src="assets/brand/pattern/motif-medallion-gold.png" alt="">
+    <img class="bc bc-br2" src="assets/brand/pattern/motif-cloud-red.png" alt="">
+  </div>
+  <header id="app-header">
+    <h1 class="brand"><button id="brand-open" class="brand-open" type="button" aria-label="关于一影知蜀" aria-pressed="false"><img class="brand-logo" src="assets/brand/logo.svg" alt="一影知蜀"></button></h1>
+    <nav class="phase-nav" aria-label="创作阶段">
+      <button id="phase-make" class="phase-btn active" type="button" data-phase="make">造影<small>拼组零件</small></button>
+      <button id="phase-play" class="phase-btn" type="button" data-phase="play">演影<small>上手操控</small></button>
+      <button id="phase-save" class="phase-btn" type="button" data-phase="save">留影<small>保存导出</small></button>
+    </nav>
+    <!-- PART J §5：造影台顶部只留三个阶段导航，「高级」搬进属性面板里（同一套参数，不是新开关） -->
+  </header>
+
+  <aside id="lib">
+    <h2 class="workshop-heading">皮影百宝箱</h2>
+    <nav class="library-mode" aria-label="素材分类">
+      <!-- PART 02 §3：素材库定稿成「影人档 ＋ 素材档」两条线——影人档是能直接取用的成品（山海精怪／人形皮影／我的影人），
+           素材档是拼装用的散件（主体／零件／基础图形），另存「我的素材」。旧的「传统皮影／来图影人」两档退场，
+           但底层零件文件一件没删：历史作品里用过的照样读得出、改得动。 -->
+      <button class="edit-tab on tier" data-library-mode="presets" type="button" aria-pressed="true" aria-controls="library-presets">山海精怪</button>
+      <button class="edit-tab tier" data-library-mode="human" type="button" aria-pressed="false" aria-controls="library-human">人形皮影</button>
+      <button class="edit-tab tier" data-library-mode="mine" type="button" aria-pressed="false" aria-controls="library-mine">我的影人</button>
+      <!-- PART 04 §3：上传的图先存住再用，别传一次就只在画布上出现一回 -->
+      <button class="edit-tab tier" data-library-mode="materials" type="button" aria-pressed="false" aria-controls="library-materials-list">我的素材</button>
+      <button class="edit-tab partview" data-library-mode="subject" type="button" aria-pressed="false" aria-controls="library-materials">主体</button>
+      <button class="edit-tab partview" data-library-mode="parts" type="button" aria-pressed="false" aria-controls="library-materials">零件</button>
+      <button class="edit-tab partview" data-library-mode="shapes" type="button" aria-pressed="false" aria-controls="library-materials">基础图形</button>
+    </nav>
+    <section class="lib-category" id="library-presets" aria-label="山海精怪">
+      <p class="section-intro">挑一只精怪，放到创作台上。</p>
+      <div class="preset-grid" id="brand-presets"></div>
+    </section>
+    <section class="lib-category" id="library-human" aria-label="人形皮影" hidden>
+      <p class="section-intro">挑一位影人，也可以拆开重组。</p>
+      <div class="preset-grid" id="human-presets"></div>
+    </section>
+    <section class="lib-category" id="library-mine" aria-label="我的影人" hidden>
+      <p class="section-intro">你在造影台保存过的成品。</p>
+      <div class="preset-grid" id="mine-presets"></div>
+      <p class="empty" id="mine-empty" hidden>还没有保存过影人：在造影台拼好后，去「留影」里保存。</p>
+    </section>
+    <!-- PART 04 §3：上传的图先存进这台浏览器再做素材用（旧做法是传完只落在画布上，换个影人就找不回来了） -->
+    <section class="lib-category" id="library-materials-list" aria-label="我的素材" hidden>
+      <p class="section-intro">传进来的图存进这台浏览器，之后随时取用；上传按钮在下方。</p>
+      <div id="custom-part">
+        <input id="custom-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" multiple hidden>
+        <button id="custom-file-btn" class="tl-btn" type="button">上传素材图</button>
+      </div>
+      <p class="mat-note" id="mat-note" hidden></p>
+      <div class="mat-grid" id="mat-grid"></div>
+      <p class="empty" id="mat-empty">还没有素材：先传一张图，之后它就一直在这台浏览器里等你。</p>
+    </section>
+    <div id="library-materials" data-library-view="parts" hidden>
+      <p class="section-intro" id="library-placement-hint"></p>
+      <button id="library-start-blank" class="tl-btn" type="button" hidden>新建空白角色</button>
+      <label class="library-filter" for="brand-part-filter">按角色<select id="brand-part-filter"><option value="">全部角色</option></select></label>
+      <label class="library-filter" for="brand-type-filter">按类型<select id="brand-type-filter"><option value="">全部类型</option></select></label>
+      <div id="lib-list"></div>
+    </div>
+    <!-- PART J §4：全场唯一一枚「登台表演」。以前底栏还有一枚小的，两处做同一件事、谁都不显眼。 -->
+    <button id="mode-toggle" class="tl-btn lib-stage-btn" type="button">登台表演</button>
+  </aside>
+
+  <main id="stage">
+    <h2 class="workshop-canvas-title">我的创作台</h2>
+    <svg id="canvas" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <linearGradient id="brand-stage-bg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#fffdf8"/>
+          <stop offset="52%" stop-color="#fff6e6"/>
+          <stop offset="100%" stop-color="#edf7f0"/>
+        </linearGradient>
+      </defs>
+      <rect x="0" y="0" width="1920" height="1080" fill="url(#brand-stage-bg)"/>
+      <g id="layer-pieces"></g>
+      <g id="layer-anchors"></g>
+      <g id="layer-selection"></g>
+      <g id="layer-snap"></g>
+    </svg>
+    <!-- PART C §5 撤掉全屏之后这一角空着，只当「实时窗」默认落位的锚点（见 gesture.js floatDefault）；顶部主导航不堆设置。 -->
+    <div class="stage-corner" id="stage-corner">
+    </div>
+  </main>
+
+  <aside id="props">
+    <div class="props-head">
+      <h2 class="workshop-heading">小工具</h2>
+      <!-- PART 03 §2：顶部这枚「高级／基础」开关删了——面板里本来就有一块「高级设置」，两处做同一件事、还会互相打架。 -->
+    </div>
+    <div id="props-body"></div>
+  </aside>
+
+  <section id="deck" aria-label="演影操作台">
+    <!-- §6 左上：摄像头控制。只留一枚开/关、一句识别状态、预览恢复入口与必要的权限异常提示。 -->
+    <div class="deck-zone" id="deck-cam"><span class="deck-cap">摄像头控制</span>
+      <div class="cam-btn-row"><span class="ctl-slot" id="deck-cam-btn"></span><button id="cam-float-toggle" class="tl-btn cam-eye" type="button" aria-pressed="true" title="隐藏/恢复实时画面窗：只是收起这块预览，摄像头继续开、识别继续跑、皮影照演">👁</button></div>
+      <span class="cam-line"><span class="camdot" aria-hidden="true"></span><span class="ctl-slot" id="deck-cam-state"></span></span>
+      <span class="cam-line" id="cam-recognize">摄像头未开启</span>
+      <span class="ctl-slot" id="deck-cam-note"></span>
+      <!-- PART 04 §5b：这栏只留「启动摄像头 / 小眼睛 / 一句识别状态 / 权限异常」。原来下面那句隐私长句下屏——
+           同一句话在品牌面板和首次登台引导里各说过一次，演影台不该再占一行。 -->
+    </div>
+    <div class="deck-zone" id="deck-left"><span class="deck-cap">舞台控制</span></div>
+    <div class="deck-zone" id="deck-hand"><span class="deck-cap" id="deck-hand-cap">数字操纵台</span></div>
+    <!-- §7 右上：我的影人。复用原有成品库与官方精怪清单，只换一处入口，不另建存储。 -->
+    <div class="deck-zone" id="deck-roster"><span class="deck-cap">我的影人</span>
+      <div class="roster-tabs" id="roster-tabs">
+        <button class="tl-btn" type="button" data-roster-filter="all" aria-pressed="true">全部</button>
+        <button class="tl-btn" type="button" data-roster-filter="brand">精怪</button>
+        <button class="tl-btn" type="button" data-roster-filter="mine">我的</button>
+      </div>
+      <span class="roster-count" id="roster-count"></span>
+      <div class="roster-list" id="roster-list"></div>
+    </div>
+    <div class="deck-zone" id="deck-right"><span class="deck-cap">演出控制</span></div>
+  </section>
+
+  <footer id="status">
+    <!-- PART 03 §1：整条状态栏（零件计数、选中、阶段、舞台覆盖率与「撑／袖签／箭杆王」旧称说明）在造影台删除，
+         节点连同写入一起摘掉；这条栏从此只服务演影——幕布/转身/灯影/设置与录制组在台上才出现。 -->
+    <!-- §4：演影时这一块摊成 2×2 的大按钮台——换幕／转身／灯影／设置，四枚统一尺寸，一屏只用这四个动作。
+         「操纵杆」显示开关是低频参数，连同音效灵敏度一起收进「设置」浮层，不再占底栏一格。 -->
+    <span id="mode-controls">
+      <button id="deck-curtain" class="tl-btn pad-btn" type="button" aria-expanded="false" aria-controls="scene-panel" title="幕布与布景：换幕布底色、摆布景道具（不影响已录的键帧）">幕布 · 布景</button>
+      <button id="ctrl-flip" class="tl-btn pad-btn" type="button" disabled>转身 (F)</button>
+      <button id="lamp-open" class="tl-btn pad-btn" type="button" aria-pressed="false" title="灯光效果收在这里：灯影氛围、离幕远近">灯影</button>
+      <button id="settings-open" class="tl-btn pad-btn" type="button" aria-pressed="false" title="不常用的手感参数收在这里：操纵杆、跟手度、灵敏度、响度、音效、提示">设置</button>
+    </span>
+    <span id="tl-controls">
+      <span class="ctl-slot" id="deck-mode-slot"></span>
+      <button id="tl-record" class="tl-btn">开始录制</button>
+      <span class="deck-perf-state" id="deck-state-slot"><span id="tl-length">0.0s</span></span>
+    </span>
+  </footer>
+
+  <section id="capture-panel" class="phase-panel" aria-labelledby="capture-title">
+    <div class="workshop-head">
+      <div>
+        <h2 id="capture-title">我的影坊</h2>
+        <p>你造过的影人、演过的段子、生成的影笺都收在这一页：全部存在你这台浏览器里，不上传、不承诺跨设备同步。</p>
+      </div>
+      <div class="workshop-head-act">
+        <button id="capture-goto-make" class="tl-btn" type="button">返回造影台</button>
+        <button id="capture-goto-play" class="tl-btn" type="button">去演影</button>
+        <button id="capture-close" class="capture-close" type="button" aria-label="关闭留影面板">×</button>
+      </div>
+    </div>
+    <nav class="ws-tabs" role="tablist" aria-label="影坊三类收藏">
+      <button class="ws-tab on" type="button" role="tab" aria-selected="true" data-ws-tab="chars">我的影人</button>
+      <button class="ws-tab" type="button" role="tab" aria-selected="false" data-ws-tab="perfs">我的演出</button>
+      <button class="ws-tab" type="button" role="tab" aria-selected="false" data-ws-tab="cards">我的影笺</button>
+    </nav>
+
+    <section class="capture-section ws-pane on" id="mine-chars" data-ws-pane="chars">
+      <div class="ws-section-head">
+        <h3>我的影人</h3>
+        <p>每一副都是你自己拼出来的：继续改、再登台、复制一份，或生成一张作品卡。</p>
+      </div>
+      <div id="char-save">
+        <input id="char-name" class="char-name" type="text" placeholder="角色名" aria-label="角色名">
+        <button id="char-save-btn" class="tl-btn">保存</button>
+      </div>
+      <div id="char-list" class="ws-grid"></div>
+      <p class="ws-empty" id="char-empty">还没有影人：去造影台拼一副，回来按一个名字存下就长在这儿。</p>
+      <div id="char-hint" class="char-hint"></div>
+      <button id="char-swap" class="tl-btn" type="button" disabled>一键换人</button>
+      <p class="char-hint" id="draft-note"></p>
+    </section>
+
+    <section class="capture-section ws-pane" id="mine-perfs" data-ws-pane="perfs" hidden>
+      <div class="ws-section-head">
+        <h3>我的演出</h3>
+        <p>在「演影」里按一次结束录制，这一段就自动收进下面这列。回放＝按键帧重演一遍；导出才生成 MP4。</p>
+      </div>
+      <div id="perf-list" class="ws-grid"></div>
+      <p class="ws-empty" id="perf-empty">还没有演过：去「演影」按一下开始录制，松手结束就收进来。</p>
+      <div id="perf-hint" class="char-hint"></div>
+      <div class="capture-actions">
+        <button id="tl-play" class="tl-btn" type="button" title="按录好的键帧把这一段重演一遍（不重新录制）；再点一下或按空格停下">播放最近一场</button>
+        <button id="tl-export" class="tl-btn" type="button" title="把录好的表演逐帧重绘成 mp4；有拍点时自动带上鼓点音轨">导出 MP4</button>
+      </div>
+      <p class="char-hint">导出的 MP4 只画舞台上的皮影，手部区的摄像头画面与骨架不进片子。</p>
+    </section>
+
+    <section class="capture-section ws-pane" id="mine-cards" data-ws-pane="cards" hidden>
+      <div class="ws-section-head">
+        <h3>我的影笺</h3>
+        <p>把某一副影人做成一张竖版作品卡（1080×1440），存进这里，随时下载转发。</p>
+      </div>
+      <div class="ws-gen">
+        <label>作品名<input id="card-title" class="char-name" type="text" placeholder="给这张卡起个名字" aria-label="作品名"></label>
+        <label>创作者（可不填）<input id="card-author" class="char-name" type="text" placeholder="你的名字" aria-label="创作者"></label>
+        <div class="ws-gen-row">
+          <span class="ws-gen-cap">背景纹样</span>
+          <div id="card-bgs" class="ws-bgs"></div>
+          <select id="card-char" class="char-name" aria-label="用哪一副影人"></select>
+          <button id="card-make" class="tl-btn" type="button">生成作品卡</button>
+        </div>
+      </div>
+      <div id="card-preview" class="ws-preview" hidden></div>
+      <div id="card-list" class="ws-grid"></div>
+      <p class="ws-empty" id="card-empty">还没有影笺：上面选一副影人，按「生成作品卡」。</p>
+      <div id="card-hint" class="char-hint"></div>
+    </section>
+  </section>
+
+  <!-- 模块4：两个默认收起的浮层。它们贴在 body 上、position:fixed，展开时不占任何布局格，
+       所以影窗与操作台的矩形不会因为「参数」被点开而改变（这条是硬要求，探针量过）。 -->
+  <div id="settings-panel" class="pop-panel" role="group" aria-label="手感参数">
+    <span class="pop-cap">设置 · 手感</span>
+    <!-- §4：操纵杆显示是低频参数，从底栏挪进来；id 不变，timeline.js 的 setRodsEnabled 走同一条码路 -->
+    <label class="chk" id="ctrl-rods-wrap" title="登台时每节皮子伸出一根操纵杆，拖杆头的手柄就能摇它">
+      <input id="ctrl-rods" type="checkbox"> 操纵杆
+    </label>
+    <!-- 手势跟随的暂停钮：演出时按一次＝掌心与三指尖都松手（皮子交给物理自己晃）。id 不变，gesture.setLive 照旧。 -->
+    <button id="cam-dock-live" class="tl-btn cam-only" type="button" aria-pressed="true" title="手势跟随：停＝掌心与三个指尖都松开，皮子交给物理自己晃">停</button>
+    <label class="slider" title="杆头追手的快慢：越小越黏手，越大越跟手（同 1.0）">
+      跟手度 <input id="ctrl-rodfollow" type="range" min="20" max="100" step="5" value="60"><output id="rodfollow-out">60</output>
+    </label>
+    <label class="slider camgain-row cam-only" title="手到签子的放大倍数：觉得「手要挥太大」就往右调；改动即生效，记住在你这台电脑上">灵敏度 <input id="ctrl-camgain" type="range" min="50" max="200" step="10" value="100"><output id="camgain-out">1.00×</output></label>
+    <p class="prop-note">三杆对应：拇指＝主杆（红·撑），食指＝副杆 A（青绿·袖签左），中指＝副杆 B（金黄·袖签右）；掌心带整副上下左右平移，无名指与小指不参与。三根杆长度固定，只随手指改变角度。</p>
+    <label class="slider" title="锣鼓音量">
+      响度 <input id="ctrl-sfxvol" type="range" min="0" max="100" step="5" value="70"><output id="sfxvol-out">70</output>
+    </label>
+    <label class="chk" title="锣鼓音效：每过一个拍点敲鼓，播放中按 K 跟敲落拍鸣锣（默认关）">
+      <input id="ctrl-sfx" type="checkbox"> 音效
+    </label>
+    <button id="cam-hud-toggle" class="tl-btn cam-only" type="button" aria-pressed="true" title="画面上的关节点、杆线与手的编号：关掉只留皮影">提示</button>
+    <!-- PART I §2：数字骨架配色。四枚圆点就是四种颜色本身，点一下实时生效、只记在你这台电脑上。
+         改的只有普通骨架线与关节点；拇指红／食指青绿／中指金黄三枚功能识别色与对应操纵杆一律不动。 -->
+    <div class="skel-pal cam-only" id="skel-palette" role="radiogroup" aria-label="数字骨架配色">
+      <span class="pal-cap">骨架配色</span>
+      <span class="pal-dots"></span>
+    </div>
+    <!-- PART 03 §5/§6：跨区域杆线与角落小窗各一枚开关。id 与实现都在 xregion.js / gesture.js 自己认领，设置浮层只管给地方 -->
+    <button id="xregion-toggle" class="tl-btn cam-only" type="button" aria-pressed="true" title="手部指尖连到舞台上那三根杆的线：点一下收起来（录制本来就不含它）">杆线</button>
+    <!-- §4/§8：调试读数（GPU／每帧耗时／灵敏度／逐指绑定）默认不出现在操纵区，收在这块高级调试里 -->
+    <div class="debug-slot" id="deck-debug-slot"><span class="pop-cap">高级调试</span></div>
+  </div>
+
+  <div id="lamp-panel" class="pop-panel" role="group" aria-label="灯影与离幕">
+    <span class="pop-cap">灯光 · 效果</span>
+    <label class="chk" title="灯影氛围：灯苗随拍呼吸、快动零件留淡残影；相位按格时钟与拍点确定性推导，回放与导出 MP4 都带上（默认关）">
+      <input id="ctrl-lamp" type="checkbox"> 灯影
+    </label>
+    <label class="slider" title="离幕远近：0=贴幕（清晰、原大）；越大影子越大越虚越淡。组装台、登台都随时可调；摄像头开着时手掌推拉也直接控制它（松手自动回贴幕）">
+      离幕 <input id="ctrl-depth" type="range" min="0" max="100" step="1" value="0"><output id="depth-out">0</output>
+    </label>
+  </div>
+
+  <!-- PART K §2/§6：从「换幕」打开的面板，两档＝幕布 / 布景道具。面板打开＝布景编辑态，关上就收起选框继续演。 -->
+  <div id="scene-panel" class="pop-panel" role="group" aria-label="幕布与布景">
+    <span class="pop-cap">幕布 · 布景<button id="scene-close" class="pop-x" type="button" title="关闭面板：布景选框收起，台上的道具一件不动">关闭</button></span>
+    <nav class="scene-tabs" id="scene-tabs" aria-label="布景分类">
+      <button class="edit-tab on" data-scene-tab="curtain" type="button" aria-pressed="true">幕布</button>
+      <button class="edit-tab" data-scene-tab="props" type="button" aria-pressed="false">布景道具</button>
+    </nav>
+    <div id="scene-body-curtain"></div>
+    <div id="scene-body-props" hidden></div>
+  </div>
+
+  <div class="camview collapsed" id="cam-view">
+    <div class="camhead">
+      <span class="camdot" aria-hidden="true"></span><b>摄像头</b>
+      <button id="cam-dock-start" class="tl-btn" type="button" title="开/关摄像头：开＝本地模型读你的手来演皮影；关＝画面不再读取，皮子交还给物理">启动摄像头</button>
+      <button id="hand-mode-toggle" class="tl-btn mode-seg" type="button" aria-pressed="false" title="切换数字手部与摄像头实拍"><span class="seg seg-d">数字模式</span><span class="seg seg-r">现实模式</span></button>
+      <span class="camstate" id="cam-state">未开</span>
+      <button id="cam-view-toggle" class="tl-btn" type="button">展开</button>
+    </div>
+    <div class="camstage">
+      <video id="cam-video" playsinline muted autoplay aria-label="摄像头实时预览"></video>
+      <canvas id="cam-skeleton" aria-hidden="true"></canvas>
+      <canvas id="cam-pip" aria-hidden="true"></canvas>
+      <div class="camoff" id="cam-off">
+        <p id="cam-off-text">不开摄像头也能用鼠标直接演。</p>
+      </div>
+    </div>
+    <span id="cam-readout"></span>
+    <span id="cam-note" class="camtag"></span>
+    <span class="camtag">画面只在你这台电脑的屏幕上，不录制、不保存、不上传；关掉后连关节点数字也不留。</span>
+  </div>
+
+  <!-- PART 06 §5：顶部正式 LOGO 兼作简洁品牌介绍入口。
+       这里只写这套东西是什么、怎么玩，不引用任何地方流派史料、非遗名录或馆方授权——正式史料文案尚未提供，留待人工补充。 -->
+  <div id="brand-panel" class="pop-panel brand-panel" role="dialog" aria-label="关于一影知蜀">
+    <span class="pop-cap">一影知蜀 · 一影百变，人人有戏</span>
+    <p>皮影是老戏台上的影子戏：把人物雕成片，关节处钉起来，幕布后头借一盏灯演给人看。一副影人拆得开、装得回，一个身子能换许多双手、许多件衣裳。</p>
+    <p>这一台把皮影的三段收进浏览器里，做完不用装、不用上传，全存在你自己这台电脑上。</p>
+    <ul class="brand-steps">
+      <li><b>造影</b><span>挑主体、加零件、钉关节、布三根操纵杆——拼的是你自己的那一副。</span></li>
+      <li><b>演影</b><span>开摄像头用三只手演，也能用鼠标和键盘先演起来；演完就地录成一段。</span></li>
+      <li><b>留影</b><span>影人、演出、影笺都收在「我的影坊」，随时接着改、再登台、导出视频或一张竖版作品卡。</span></li>
+    </ul>
+    <p class="brand-foot">山海精怪与人形皮影同走一条拼装路子：都是分件的人，都能接三根杆。</p>
+  </div>
+  <!-- PART B §5：独立可拖动的实时摄像头窗。第二块 <video> 挂的是同一路 MediaStream（activate 里一起接），
+       不是第二路摄像头；中央骨架仍只吃 #cam-video，两边互不打断。 -->
+  <div id="cam-float" aria-label="实时摄像头画面">
+    <div class="cf-head"><b>实时画面</b><span class="cf-state" id="cam-float-state">未开</span></div>
+    <div class="cf-body"><video id="cam-float-video" playsinline muted autoplay aria-label="摄像头实时预览"></video></div>
+    <div class="cf-foot"><button id="cam-float-eye" class="tl-btn cam-eye" type="button" aria-pressed="false" title="收起这块实时画面窗：摄像头继续开、识别继续跑、三杆照操纵">👁</button></div>
+  </div>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
