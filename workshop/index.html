@@ -45,21 +45,6 @@
     grid-template-areas: "header header header" "lib stage props" "status status status";
     height: 100vh; overflow: hidden;
   }
-  /* PART 05 §1（2026-12-15 冲刺）：正式品牌纹样只上「外围边角」这一层——页框三角各摆一组团花／如意云，
-     幕布、素材库、特效一律不碰（任务书红线）。实现刻意用最笨的办法：固定层 + 现成 PNG + multiply 压色，
-     不引 backdrop-filter、不引整幅 drop-shadow（上一轮卡顿就是这两个吃掉的帧），也不进动画循环。 */
-  #brand-corner { position: fixed; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
-  #brand-corner img { position: absolute; mix-blend-mode: multiply; opacity: .42; filter: none; }
-  #brand-corner .bc-tr1 { top: -34px; right: -26px; width: 132px; }
-  #brand-corner .bc-tr2 { top: 44px; right: 92px; width: 58px; opacity: .3; }
-  #brand-corner .bc-bl1 { bottom: -40px; left: -30px; width: 148px; }
-  #brand-corner .bc-bl2 { bottom: 26px; left: 92px; width: 62px; opacity: .3; }
-  #brand-corner .bc-bl3 { bottom: 74px; left: 8px; width: 40px; opacity: .26; }
-  #brand-corner .bc-br1 { bottom: -34px; right: -22px; width: 138px; }
-  #brand-corner .bc-br2 { bottom: 52px; right: 104px; width: 54px; opacity: .28; }
-  /* 影窗／画布所在的中轴永远不压纹样：边角只活在最外两列与顶底两条带的范围里 */
-  @media (max-width: 1180px) { #brand-corner .bc-bl2, #brand-corner .bc-bl3, #brand-corner .bc-br2 { display: none; } }
-  @media (prefers-reduced-motion: reduce) { #brand-corner img { opacity: .3; } }
   button, input, select { font: inherit; }
   input[type=range] { accent-color: var(--teal-ink); }
   button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--teal-ink); outline-offset: 2px; }
@@ -767,20 +752,11 @@
     .ws-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
   }
 </style>
-<link rel="stylesheet" href="workshop-look.css?v=ce09c6a027e3">
-<link rel="stylesheet" href="theater-look.css">
+<link rel="stylesheet" href="workshop-look.css?v=1f5bb7aa31aa">
+<link rel="stylesheet" href="theater-look.css?v=1f5bb7aa31aa">
+<link rel="stylesheet" href="./inkdesk.css?v=1f5bb7aa31aa">
 </head>
 <body>
-  <!-- PART 05 §1：边角纹样层（纯装饰，aria-hidden＋pointer-events:none，不参与任何交互与命中测试） -->
-  <div id="brand-corner" aria-hidden="true">
-    <img class="bc bc-tr1" src="assets/brand/pattern/motif-medallion-gold.png" alt="">
-    <img class="bc bc-tr2" src="assets/brand/pattern/motif-trefoil-teal.png" alt="">
-    <img class="bc bc-bl1" src="assets/brand/pattern/motif-medallion-red.png" alt="">
-    <img class="bc bc-bl2" src="assets/brand/pattern/motif-cloud-red.png" alt="">
-    <img class="bc bc-bl3" src="assets/brand/pattern/motif-trefoil-teal.png" alt="">
-    <img class="bc bc-br1" src="assets/brand/pattern/motif-medallion-gold.png" alt="">
-    <img class="bc bc-br2" src="assets/brand/pattern/motif-cloud-red.png" alt="">
-  </div>
   <header id="app-header">
     <h1 class="brand"><button id="brand-open" class="brand-open" type="button" aria-label="关于一影知蜀" aria-pressed="false"><img class="brand-logo" src="assets/brand/logo.svg" alt="一影知蜀"></button></h1>
     <nav class="phase-nav" aria-label="创作阶段">
@@ -924,7 +900,7 @@
     <div class="workshop-head">
       <div>
         <h2 id="capture-title">我的影坊</h2>
-        <p>你造过的影人、演过的段子、生成的影笺都收在这一页：全部存在你这台浏览器里，不上传、不承诺跨设备同步。</p>
+        <p>影人、演出和影笺都保存在当前浏览器里。</p>
       </div>
       <div class="workshop-head-act">
         <button id="capture-goto-make" class="tl-btn" type="button">返回造影台</button>
@@ -971,23 +947,33 @@
 
     <section class="capture-section ws-pane" id="mine-cards" data-ws-pane="cards" hidden>
       <div class="ws-section-head">
-        <h3>我的影笺</h3>
-        <p>把某一副影人做成一张竖版作品卡（1080×1440），存进这里，随时下载转发。</p>
+        <h3>制作影笺</h3>
       </div>
-      <div class="ws-gen">
-        <label>作品名<input id="card-title" class="char-name" type="text" placeholder="给这张卡起个名字" aria-label="作品名"></label>
-        <label>创作者（可不填）<input id="card-author" class="char-name" type="text" placeholder="你的名字" aria-label="创作者"></label>
-        <div class="ws-gen-row">
-          <span class="ws-gen-cap">背景纹样</span>
-          <div id="card-bgs" class="ws-bgs"></div>
-          <select id="card-char" class="char-name" aria-label="用哪一副影人"></select>
-          <button id="card-make" class="tl-btn" type="button">生成作品卡</button>
+      <div class="ink-studio">
+        <div class="ink-tools">
+          <label for="card-char">选择影人</label>
+          <select id="card-char" class="char-name"></select>
+          <div id="card-portraits"></div>
+          <b>卡套颜色</b>
+          <div id="card-bgs"></div>
+          <b>卡套纹样</b>
+          <div id="card-motifs"></div>
+        </div>
+        <div id="card-preview" hidden></div>
+        <div class="ink-tools">
+          <label for="card-title">作品名</label>
+          <input id="card-title" maxlength="24" class="char-name" placeholder="给影笺起个名字">
+          <label for="card-author">创作者</label>
+          <input id="card-author" maxlength="16" class="char-name" placeholder="你的昵称（选填）">
+          <button id="card-make" type="button" disabled>收藏影笺</button>
+          <button id="ink-download" type="button" disabled>下载高清 PNG</button>
+          <div id="card-hint" role="status"></div>
         </div>
       </div>
-      <div id="card-preview" class="ws-preview" hidden></div>
+      <h3>我的收藏</h3>
       <div id="card-list" class="ws-grid"></div>
-      <p class="ws-empty" id="card-empty">还没有影笺：上面选一副影人，按「生成作品卡」。</p>
-      <div id="card-hint" class="char-hint"></div>
+      <p class="ws-empty" id="card-empty">收藏的影笺会保存在这台浏览器里。</p>
+
     </section>
   </section>
 
@@ -1088,6 +1074,6 @@
     <div class="cf-foot"><button id="cam-float-eye" class="tl-btn cam-eye" type="button" aria-pressed="false" title="收起这块实时画面窗：摄像头继续开、识别继续跑、三杆照操纵">👁</button></div>
   </div>
 
-  <script type="module" src="main.js?v=ce09c6a027e3"></script>
+  <script type="module" src="main.js?v=1f5bb7aa31aa"></script>
 </body>
 </html>

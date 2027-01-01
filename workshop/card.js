@@ -265,14 +265,14 @@ export function listCards() {
 }
 
 // 画好的一张 canvas 存进影笺：界面是「先预览、再决定存不存」，所以入库和生成拆成两步
-export async function putCard(cv, { character, title, author, bg }) {
+export async function putCard(cv, { character, title, author, bg, motif }) {
   const blob = await toBlob(cv);
   if (!blob) return { ok: false, error: '这张影笺没能生成' };
   const id = `card-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
   const put = await vault.putAsset(`card:${id}`, blob);
   if (!put.ok) return put;
   const list = readCards();
-  const card = { id, at: Date.now(), title: String(title || character.name || '未命名作品').slice(0, 24),
+  const card = { ...(motif ? { setVersion: 1, motif } : {}), id, at: Date.now(), title: String(title || character.name || '未命名作品').slice(0, 24),
     author: String(author || '').slice(0, 16), bg, charId: character.id || null, charName: character.name || '' };
   list.push(card);
   const w = writeCards(list.slice(-CARD_MAX));

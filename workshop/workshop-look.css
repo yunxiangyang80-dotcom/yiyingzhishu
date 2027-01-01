@@ -158,7 +158,6 @@ body:not(.deck-on, .capture-open) #stage {
 }
 
 body:not(.deck-on, .capture-open) #canvas > rect[fill="url(#brand-stage-bg)"] { fill-opacity: 0; }
-body:not(.deck-on, .capture-open) #brand-corner img { opacity: .12; }
 
 /* 暖光位于 SVG 下方，不参与命中，也不覆盖关节和杆位。 */
 @media (any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
@@ -273,5 +272,4 @@ body:not(.deck-on, .capture-open) #props .delete-btn.armed { background: #9d3f32
 @media (max-width: 640px) {
   body:not(.deck-on, .capture-open) { grid-template-rows: auto minmax(275px, 49vh) auto auto 0; }
   body:not(.deck-on, .capture-open) :is(#lib, #props) { padding: .9rem 1rem; }
-  body:not(.deck-on, .capture-open) #brand-corner { display: none; }
 }

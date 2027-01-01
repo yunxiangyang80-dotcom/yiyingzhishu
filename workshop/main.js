@@ -1,3 +1,4 @@
+import { inkDesk } from './inkdesk.js?v=1f5bb7aa31aa';
 // UI 入口：初始化渲染器、绑定事件、订阅状态、首帧渲染 + 模式切换/操纵杆/跟手度控件/皮影成品选角
 import { subscribe, state, dispatch, enterStageMode, exitStageMode, assemblyIssues, currentCharacter } from './store.js';
 import { inspectAssembly } from './assembly-structure.js';
@@ -10,7 +11,7 @@ import { enterStage, exitStage, setRodFollow, stageActors, stagedActors, toggleF
 import { setFromSlider as setDepthSlider } from './depth.js';
 import * as archive from './archive.js';
 import * as vault from './vault.js';
-import * as workcard from './card.js';
+import * as workcard from './card.js?v=1f5bb7aa31aa';
 import { bindGesture, releaseHands, __dockRestore, toggleCamera, cameraOn, handModeWasChosen, setHandMode, syncCamFloat } from './gesture.js';
 import { bindHudToggle } from './hud.js';
 import { bindXRegion } from './xregion.js';
@@ -539,7 +540,7 @@ function renderCharList() {
     gen.className = 'char-btn';
     gen.dataset.charCard = c.name;
     gen.textContent = '生成作品卡';
-    gen.title = '用这一副保存下来的真实创作画一张竖版作品卡（1080×1440），可下载、可存进「我的影笺」';
+    gen.title = '用这一副保存下来的真实创作画一张三联影笺，可下载、可存进「我的影笺」';
     // 低频动作收进「更多」：台上还要用的（再加一副）与改名/复制/删除
     const more = document.createElement('span');
     more.className = 'ws-more' + (charMoreOpen === c.name ? ' open' : '');   // 回执到点会重建清单：展开状态记在变量里，别一刷新就自己收起
@@ -1149,7 +1150,7 @@ const wsTabBtns = [...document.querySelectorAll('[data-ws-tab]')];
 const wsPaneById = new Map([...document.querySelectorAll('[data-ws-pane]')].map(el => [el.dataset.wsPane, el]));
 let wsTab = 'chars';
 
-function showWsTab(which) {
+function showWsTab(which, preferred) {
   if (!wsPaneById.has(which)) which = 'chars';
   wsTab = which;
   for (const b of wsTabBtns) {
@@ -1165,7 +1166,7 @@ function showWsTab(which) {
   // 切到哪块就把那一块刷成最新：刚录完、刚保存、刚画过卡，都不必退出重进这一页才看得见
   if (which === 'chars') renderCharList();
   else if (which === 'perfs') renderPerfList();
-  else { renderCardChars(); renderCardList(); }
+  else { cardDesk.open(preferred); renderCardList(); }
 }
 const wsTabsEl = document.querySelector('.ws-tabs');
 if (wsTabsEl) wsTabsEl.onclick = ev => {
@@ -1187,102 +1188,9 @@ const cardUI = {
   empty: document.getElementById('card-empty'),
   hint: document.getElementById('card-hint'),
 };
-let cardBg = workcard.CARD_BGS[0].id;
-let cardDraft = null;          // 刚画好、还没存进影笺的那一张：{ cv, title, charName }
-let cardViewing = null;        // PART 06 §4：预览位上摆的是影笺里已存下的哪一张（点纹样时要按它的创作内容立刻重画）
-const CARD_BG_KEY = 'piying2.cardBg';   // PART 06 §4：所选背景纹样要记住，重开影笺还是它
-let cardBusy = false;
-const cardUrls = [];           // 这一页里挂出去的对象地址，重画清单前统一收回
-
-function cardSay(msg) { if (cardUI.hint) cardUI.hint.textContent = msg; }
-
-function renderCardSwatches() {
-  if (!cardUI.bgs) return;
-  // PART 06 §4：四块纯色圆点撤掉，换成三套正式纹样的**实际缩略图**（就用卡片背景那同一张 PNG，所见即所得）。
-  //   「墨青」没有官方纹样对应（pattern=null），按 §2 不拿别套冒充，所以它不进这一排按钮；老影笺存的 ink 仍读得回来。
-  const opts = workcard.CARD_BGS.filter(b => b.pattern);
-  if (!opts.some(b => b.id === cardBg)) cardBg = opts[0].id;
-  cardUI.bgs.replaceChildren(...opts.map(b => {
-    const el = document.createElement('button');
-    el.type = 'button';
-    el.className = 'ws-bg' + (b.id === cardBg ? ' on' : '');
-    el.dataset.cardBg = b.id;
-    el.style.backgroundImage = 'url("' + b.pattern + '")';
-    el.style.backgroundColor = b.value;
-    el.title = `背景纹样：${b.name}（点一下就按它重画当前这张）`;
-    el.setAttribute('aria-label', `背景纹样 ${b.name}`);
-    return el;
-  }));
-}
-
-function renderCardChars(prefer) {
-  if (!cardUI.char) return;
-  const items = archive.listCharacters();
-  const keep = prefer || cardUI.char.value || (items[0] && items[0].name) || '';
-  cardUI.char.replaceChildren(...items.map(c => {
-    const o = document.createElement('option');
-    o.value = c.name;
-    o.textContent = c.name;
-    return o;
-  }));
-  cardUI.char.value = items.some(c => c.name === keep) ? keep : '';
-  cardUI.char.disabled = !items.length;
-  if (cardUI.make) cardUI.make.disabled = !items.length || cardBusy;
-}
-
-// 预览位既给「刚画好还没存的」也用给「影笺里已经存下的」，两种都配一颗下载，未存的那张多一颗入库
-function paintPreview(src, opt) {
-  if (!cardUI.preview) return;
-  const img = document.createElement('img');
-  img.src = src;
-  img.alt = opt.alt || '作品卡预览';
-  const row = document.createElement('div');
-  row.className = 'ws-preview-row';
-  const dl = document.createElement('button');
-  dl.type = 'button';
-  dl.className = 'tl-btn';
-  dl.textContent = '下载高清 PNG';
-  dl.dataset.cardDl = opt.id || 'draft';
-  dl.title = '按 1080×1440 原图下载这张影笺，可以直接转发';
-  row.append(dl);
-  if (!opt.id) {
-    const keep = document.createElement('button');
-    keep.type = 'button';
-    keep.className = 'tl-btn';
-    keep.textContent = '存进我的影笺';
-    keep.dataset.cardKeep = '1';
-    keep.title = `收进这台浏览器的收藏位（最多留最近 ${workcard.CARD_MAX} 张）`;
-    row.append(keep);
-  }
-  const cap = document.createElement('span');
-  cap.className = 'ws-gen-cap';
-  cap.textContent = opt.cap || '';
-  row.append(cap);
-  cardUI.preview.replaceChildren(img, row);
-  cardUI.preview.hidden = false;
-}
-
-async function makeCard() {
-  if (!cardUI.make || cardBusy) return;
-  const name = cardUI.char ? cardUI.char.value : '';
-  const model = name && archive.getCharacterModel(name);
-  if (!model) { cardSay('先挑一副影人：要真的存进过「我的影人」才画得出作品卡'); return; }
-  const title = String(cardUI.title?.value || '').trim() || model.name;
-  cardBusy = true;
-  cardUI.make.disabled = true;
-  cardUI.make.textContent = '绘制中…';
-  cardSay('正在按这份保存下来的创作画这张影笺…');
-  const cv = await workcard.withTimeout(workcard.renderWorkCard({
-    character: model, title, author: String(cardUI.author?.value || '').trim(), bg: cardBg,
-  }), 20000);
-  cardBusy = false;
-  cardUI.make.disabled = false;
-  cardUI.make.textContent = '生成作品卡';
-  if (!cv) { cardSay('这张影笺没画出来：这台浏览器不给力，换一副影人或稍后再试'); return; }
-  cardDraft = { cv, title, charName: model.name, model, author: String(cardUI.author?.value || '').trim(), bg: cardBg };
-  paintPreview(cv.toDataURL('image/png'), { cap: '1080×1440 · 还没存进影笺', alt: `${title} 的作品卡` });
-  cardSay(`已按「${model.name}」真实保存的零件画好：下载即这张高清图，按「存进我的影笺」才收进下面这列`);
-}
+const cardUrls = [];
+function cardSay(msg) { cardUI.hint.textContent = msg; }
+const cardDesk = inkDesk(cardUI, [...BRAND_PRESETS,...HUMAN_PRESETS], stageMaker, archive, renderCardList, cardSay);
 
 function renderCardList() {
   if (!cardUI.list) return;
@@ -1311,7 +1219,7 @@ function renderCardList() {
     const info = document.createElement('p');
     info.className = 'ws-meta';
     const bg = workcard.CARD_BGS.find(b => b.id === c.bg);
-    info.textContent = `${c.charName || '未署名影人'} · ${bg ? bg.name : '品牌'}纹样 · 1080×1440`;
+    info.textContent = c.setVersion ? c.charName + " · " + bg.name + "卡套" : `${c.charName || '未署名影人'} · ${bg ? bg.name : '品牌'}纹样 · 1080×1440`;
     const acts = document.createElement('div');
     acts.className = 'ws-acts';
     const armed = armedFor('card') === c.id;
@@ -1345,82 +1253,17 @@ async function downloadSavedCard(id, title) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
-// PART 06 §4：点任一纹样＝当前这张卡立即更新，不再要求「再按一次生成」。四处一致＝预览／生成后／存入影笺／下载 PNG 走同一份画布。
-if (cardUI.bgs) cardUI.bgs.onclick = ev => {
-  const hit = ev.target.closest('[data-card-bg]');
-  if (!hit) return;
-  cardBg = hit.dataset.cardBg;
-  renderCardSwatches();
-  try { localStorage.setItem(CARD_BG_KEY, cardBg); } catch { }
-  redrawCardNow();
-};
-
-async function redrawCardNow() {
-  const from = cardDraft || cardViewing;
-  if (!from) { cardSay('背景纹样已选好：下面按「生成作品卡」画出来就是它'); return; }
-  if (cardBusy) return;
-  const model = from.model || (from.charName && archive.getCharacterModel(from.charName));
-  if (!model) { cardSay('这张影笺的创作内容读不回来了：换一副影人重新生成'); return; }
-  cardBusy = true;
-  const cv = await workcard.withTimeout(workcard.renderWorkCard({
-    character: model, title: from.title, author: from.author || '', bg: cardBg,
-  }), 20000);
-  cardBusy = false;
-  if (!cv) { cardSay('这张影笺没画出来：这台浏览器不给力，稍后再试'); return; }
-  const bgName = (workcard.CARD_BGS.find(b => b.id === cardBg) || {}).name || '所选';
-  cardDraft = { cv, title: from.title, charName: model.name, model, author: from.author || '', bg: cardBg };
-  cardViewing = null;
-  paintPreview(cv.toDataURL('image/png'), { cap: cv.cardKind === 'merch' ? '官方文创原图 · 1080×1440' : `${bgName}纹样 · 还没存进影笺`, alt: `${from.title} 的作品卡` });
-  cardSay(`已按「${bgName}」当场重画：预览＝下载 PNG＝存进影笺都是这一张`);
-}
-if (cardUI.char) cardUI.char.onchange = () => {
-  if (cardUI.title && !String(cardUI.title.value || '').trim()) cardUI.title.value = cardUI.char.value || '';
-  cardSay('');
-};
-if (cardUI.make) cardUI.make.onclick = makeCard;
-
-if (cardUI.preview) cardUI.preview.onclick = async ev => {
-  if (ev.target.closest('[data-card-keep]')) {
-    if (!cardDraft) { cardSay('上面还没有刚画好的影笺'); return; }
-    const r = await workcard.putCard(cardDraft.cv, {
-      character: cardDraft.model, title: cardDraft.title, author: cardDraft.author, bg: cardDraft.bg,
-    });
-    if (!r.ok) { cardSay(`影笺没存下：${r.error}`); return; }
-    cardDraft = null;
-    renderCardList();
-    cardSay(`已存进「我的影笺」：${r.card.title}`);
-    return;
-  }
-  const dl = ev.target.closest('[data-card-dl]');
-  if (!dl) return;
-  const id = dl.dataset.cardDl;
-  if (id === 'draft') {
-    if (!cardDraft) { cardSay('先按「生成作品卡」画一张'); return; }
-    const r = await workcard.downloadCanvas(cardDraft.cv, cardDraft.title);
-    if (!r.ok) cardSay(`下载没能生成：${r.error}`);
-    return;
-  }
-  const row = workcard.listCards().find(c => c.id === id);
-  await downloadSavedCard(id, row && row.title);
-};
-
 if (cardUI.list) cardUI.list.onclick = async ev => {
   const view = ev.target.closest('[data-card-view]');
   if (view) {
     const row = workcard.listCards().find(c => c.id === view.dataset.cardView);
-    const url = row && await workcard.cardBlobURL(row.id);
-    if (!url) { cardSay('这张影笺的图读不回来：本地库可能被清过'); return; }
-    cardUrls.push(url);
-    cardDraft = null;
-    cardViewing = row;      // PART 06 §4：这张也能直接被纹样按钮重画（重画出来的是新的一张，不动库里原来那张）
-    if (row.bg && workcard.CARD_BGS.some(b => b.id === row.bg)) { cardBg = row.bg; renderCardSwatches(); }
-    paintPreview(url, { id: row.id, cap: `已存进影笺 · 1080×1440`, alt: `${row.title} 的作品卡` });
-    cardSay('上面就是这一张：直接下载即可，不用重画');
+    if (row) await cardDesk.view(row);
     return;
   }
   const dl = ev.target.closest('[data-card-dl]');
   if (dl) {
     const row = workcard.listCards().find(c => c.id === dl.dataset.cardDl);
+    if (row?.setVersion) return cardDesk.downloadSet(row);
     return downloadSavedCard(dl.dataset.cardDl, row && row.title);
   }
   const del = ev.target.closest('[data-card-del]');
@@ -1428,18 +1271,14 @@ if (cardUI.list) cardUI.list.onclick = async ev => {
   const id = del.dataset.cardDel;
   if (!confirmArm('card', id, renderCardList)) { cardSay(`再点一次「确认删？」才真的删掉这一张影笺`); return; }
   await workcard.deleteCard(id);
-  if (cardUI.preview && !cardDraft) { cardUI.preview.hidden = true; cardUI.preview.replaceChildren(); }
+  cardDesk.remove(id);
   renderCardList();
   cardSay('已删掉这一张影笺：图与索引一起从这台浏览器里清了，影人和演出不受影响');
 };
 
 // 影人卡上那颗「生成作品卡」：切到影笺那一栏、把这一副填好，直接画一张出来
 function openCardPane(name) {
-  showWsTab('cards');
-  renderCardChars(name);
-  if (cardUI.title) cardUI.title.value = name || '';
-  cardDraft = null;
-  makeCard();
+  showWsTab('cards', name);
 }
 
 // —— 操纵杆开关（界面可达，接 timeline 的 setRodsEnabled）——
@@ -1560,8 +1399,6 @@ function setCapture(open) {
   if (captureOpen) {
     renderCharList();
     renderPerfList();
-    renderCardSwatches();
-    renderCardChars();
     renderCardList();
     showWsTab(wsTab);
   }
@@ -1640,15 +1477,9 @@ exportBtn.onclick = async () => {
 renderAll();
 applyModeUi();
 renderPerfList();
-try {                                    // PART 06 §4：上次选的背景纹样要记得住、重开正确恢复
-  const last = localStorage.getItem(CARD_BG_KEY);
-  if (last && workcard.CARD_BGS.some(b => b.id === last)) cardBg = last;
-} catch { }
-renderCardSwatches();          // PART 05：影坊那一页在没进之前就把三块内容备好，进去不是一片空
-renderCardChars();
 renderCardList();
 
 // 首页直达演影沿用顶部按钮的登台检查与初始化。
 const entryPhase = new URLSearchParams(location.search).get('phase');
 if (entryPhase === 'play' || location.hash === '#phase-play') phasePlayBtn.click();
-else if (entryPhase === 'save' || location.hash === '#phase-save') phaseSaveBtn.click();
+else if (entryPhase === 'save' || location.hash === '#phase-save') { phaseSaveBtn.click(); if (location.hash === '#cards') showWsTab('cards'); }

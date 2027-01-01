@@ -19,7 +19,6 @@ body.deck-on:not(.capture-open) #stage {
 }
 
 body.deck-on:not(.capture-open) #layer-stagebg { opacity: .86; }
-body.deck-on:not(.capture-open) #brand-corner img { opacity: .16; }
 
 body.deck-on:not(.capture-open) .storybook-frame {
   display: block;
