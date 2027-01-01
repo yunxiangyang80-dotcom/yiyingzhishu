@@ -1608,3 +1608,7 @@ try {                                    // PART 06 §4：上次选的背景纹�
 renderCardSwatches();          // PART 05：影坊那一页在没进之前就把三块内容备好，进去不是一片空
 renderCardChars();
 renderCardList();
+
+// 首页直达演影沿用顶部按钮的登台检查与初始化。
+const entryPhase = new URLSearchParams(location.search).get('phase');
+if (entryPhase === 'play' || location.hash === '#phase-play') phasePlayBtn.click();
