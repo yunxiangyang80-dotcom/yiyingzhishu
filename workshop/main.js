@@ -37,6 +37,24 @@ svg.addEventListener('pointerdown', event => {
   cursorToneIndex = (cursorToneIndex + 1) % cursorTones.length;
   svg.dataset.cursorTone = cursorTones[cursorToneIndex];
 }, { passive: true });
+const desk = svg.closest('#stage');
+const hideDeskLight = () => desk.removeAttribute('data-desk-light');
+svg.addEventListener('pointermove', event => {
+  if (event.pointerType !== 'mouse' || state.mode !== 'assemble'
+    || document.body.classList.contains('capture-open')) return;
+  const box = desk.getBoundingClientRect();
+  const x = event.clientX - box.left;
+  const y = event.clientY - box.top;
+  if (x < 0 || y < 0 || x > box.width || y > box.height) {
+    hideDeskLight();
+    return;
+  }
+  desk.style.setProperty('--desk-light-x', `${x}px`);
+  desk.style.setProperty('--desk-light-y', `${y}px`);
+  desk.setAttribute('data-desk-light', '');
+}, { passive: true });
+svg.addEventListener('pointerleave', hideDeskLight);
+svg.addEventListener('pointercancel', hideDeskLight);
 bindCanvasDrop(svg);
 bindLibraryDrag(document.getElementById('lib-list'));
 bindPropsActions(document.getElementById('props-body'), canvasApi);

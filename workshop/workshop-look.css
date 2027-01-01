@@ -160,6 +160,26 @@ body:not(.deck-on, .capture-open) #stage {
 body:not(.deck-on, .capture-open) #canvas > rect[fill="url(#brand-stage-bg)"] { fill-opacity: 0; }
 body:not(.deck-on, .capture-open) #brand-corner img { opacity: .12; }
 
+/* 暖光位于 SVG 下方，不参与命中，也不覆盖关节和杆位。 */
+@media (any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  body:not(.deck-on, .capture-open) #stage::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: clamp(240px, 65%, 560px);
+    aspect-ratio: 1;
+    pointer-events: none;
+    background: radial-gradient(circle closest-side, #f3cb683c 0%, #f3cb681f 45%, transparent 100%);
+    transform: translate(calc(var(--desk-light-x, 0px) - 50%), calc(var(--desk-light-y, 0px) - 50%));
+    opacity: 0;
+    transition: opacity 160ms ease-out;
+  }
+
+  body:not(.deck-on, .capture-open) #stage[data-desk-light]:hover::before { opacity: 1; }
+  body:not(.deck-on, .capture-open) #canvas { position: relative; }
+}
+
 /* 三色共用同一箭尖，保持原生箭头的点击方式。 */
 @media (any-hover: hover) and (any-pointer: fine) and (forced-colors: none) {
   body:not(.deck-on, .capture-open) #canvas {
