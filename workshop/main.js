@@ -29,6 +29,14 @@ initScene();                 // PART K §5：布景三层（底色／后景／�
 bindScenePanel(document.getElementById('scene-panel'));
 const svg = document.getElementById('canvas');
 const canvasApi = bindCanvasEvents(svg);
+const cursorTones = ['red', 'yellow', 'green'];
+let cursorToneIndex = 0;
+svg.addEventListener('pointerdown', event => {
+  if (event.pointerType !== 'mouse' || event.button !== 0 || state.mode !== 'assemble'
+    || document.body.classList.contains('capture-open')) return;
+  cursorToneIndex = (cursorToneIndex + 1) % cursorTones.length;
+  svg.dataset.cursorTone = cursorTones[cursorToneIndex];
+}, { passive: true });
 bindCanvasDrop(svg);
 bindLibraryDrag(document.getElementById('lib-list'));
 bindPropsActions(document.getElementById('props-body'), canvasApi);
