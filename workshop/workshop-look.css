@@ -163,15 +163,15 @@ body:not(.deck-on, .capture-open) #brand-corner img { opacity: .12; }
 /* 三色共用同一箭尖，保持原生箭头的点击方式。 */
 @media (any-hover: hover) and (any-pointer: fine) and (forced-colors: none) {
   body:not(.deck-on, .capture-open) #canvas {
-    cursor: url("assets/brand/cursors/arrow-red.svg") 3 2, auto;
+    cursor: url("assets/brand/cursors/arrow-red.svg?v=993464f7d65e") 3 2, auto;
   }
 
   body:not(.deck-on, .capture-open) #canvas[data-cursor-tone="yellow"] {
-    cursor: url("assets/brand/cursors/arrow-yellow.svg") 3 2, auto;
+    cursor: url("assets/brand/cursors/arrow-yellow.svg?v=993464f7d65e") 3 2, auto;
   }
 
   body:not(.deck-on, .capture-open) #canvas[data-cursor-tone="green"] {
-    cursor: url("assets/brand/cursors/arrow-green.svg") 3 2, auto;
+    cursor: url("assets/brand/cursors/arrow-green.svg?v=993464f7d65e") 3 2, auto;
   }
 }
 
