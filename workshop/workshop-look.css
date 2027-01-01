@@ -160,6 +160,25 @@ body:not(.deck-on, .capture-open) #stage {
 body:not(.deck-on, .capture-open) #canvas > rect[fill="url(#brand-stage-bg)"] { fill-opacity: 0; }
 body:not(.deck-on, .capture-open) #brand-corner img { opacity: .12; }
 
+/* 圆点与浏览器的点击热点重合，缩放与旋转手柄仍可使用各自的光标。 */
+@media (any-hover: hover) and (any-pointer: fine) and (forced-colors: none) {
+  body:not(.deck-on, .capture-open) #canvas {
+    cursor: url("assets/brand/cursors/parts.svg") 14 14, crosshair;
+  }
+
+  body:not(.deck-on, .capture-open):has(#props-body [data-edit-mode="joints"].on) #canvas {
+    cursor: url("assets/brand/cursors/joints.svg") 14 14, crosshair;
+  }
+
+  body:not(.deck-on, .capture-open):has(#props-body [data-edit-mode="rods"].on) #canvas {
+    cursor: url("assets/brand/cursors/rods.svg") 14 14, crosshair;
+  }
+
+  body:not(.deck-on, .capture-open) #canvas :is(.connection-target, .connection-picked) {
+    cursor: inherit;
+  }
+}
+
 body:not(.deck-on, .capture-open) .workshop-canvas-title {
   display: block;
   position: absolute;
