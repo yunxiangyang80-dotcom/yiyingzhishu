@@ -1,12 +1,12 @@
 // UI 入口：初始化渲染器、绑定事件、订阅状态、首帧渲染 + 模式切换/操纵杆/跟手度控件/皮影成品选角
-import { subscribe, state, dispatch, enterStageMode, exitStageMode, assemblyIssues } from './store.js';
+import { subscribe, state, dispatch, enterStageMode, exitStageMode, assemblyIssues, currentCharacter } from './store.js';
 import { inspectAssembly } from './assembly-structure.js';
 import { initRenderer, renderAll, setLibraryMode, setEditNote } from './render.js';
 import { bindCanvasEvents, bindLibraryDrag, bindCanvasDrop, bindPropsActions, bindCustomUpload } from './events.js';
 import { bindTimelineControls, refreshRecordGate, setRodsEnabled, isRodsEnabled } from './timeline.js';
 import * as tl from './timeline.js';
 import { exportVideo, saveBlob } from './recorder.js';
-import { enterStage, exitStage, setRodFollow, stageActors, stagedActors, toggleFlip } from './physics.js';
+import { enterStage, exitStage, setRodFollow, stageActors, stagedActors, toggleFlip, positionStageActors } from './physics.js';
 import { setFromSlider as setDepthSlider } from './depth.js';
 import * as archive from './archive.js';
 import * as vault from './vault.js';
@@ -203,6 +203,7 @@ function applyModeUi() {
 
 // —— #23 表演语法：翻面按钮 + 一键换人 ——
 const flipBtn = document.getElementById('ctrl-flip');
+const centerStageBtn = document.getElementById('stage-center');
 const swapBtn = document.getElementById('char-swap');
 // §4 左栏四枚主按钮之一 → PART K §2：这枚改成打开「幕布 · 布景」面板（开合由 popSet 统一管）。
 //   PART 04 §5a：面板里那枚「拉一次幕」连同 curtain.js 的 sceneChange() 一起下屏——幕布只在登台/回组装时合开一次。
@@ -215,6 +216,14 @@ curtainBtn.title = curtainTitle();
 
 flipBtn.onclick = () => {
   if (state.mode === 'stage') toggleFlip(null);   // 与 F 键同一条口：最近操作的那一副
+};
+
+centerStageBtn.onclick = () => {
+  if (state.mode !== 'stage' || tl.isPlaying()) return;
+  releaseHands();
+  canvasApi.releaseStageTouches();
+  positionStageActors({ reset: true });
+  renderAll();
 };
 
 swapBtn.onclick = () => {
@@ -343,15 +352,10 @@ function renderMineTier() {
   if (mineEmpty) mineEmpty.hidden = items.length > 0;
 }
 
-let roster = [];                  // 台上角色名（最多两副；空=台上就是当前组装体）。模块5：同名可以占两格＝同一成品的两个独立实例
-// PART 04 §6：把「选中这副影人」和「把它放上台」拆成两步（原来的形态：底部影人栏每颗卡上一枚按钮，一点下去就同时完成选中和换台）。
-//   点卡片本体＝只选中：高亮＋状态字写「已选中」，台上纹丝不动；那颗按钮才是放置动作。
-//   没先选中就直接按按钮时，第一下也只选中并把按钮改成「确认上台」，第二下才真的上台——手滑不会再整台换掉。
-//   「换下」不套这一层（撤台不毁作品），造影台那颗「再次登台」也不套（它是明确的切阶段动作，不是换台上阵容）。
-let rosterSel = null;               // 底部影人栏当前选中的影人名（不改变台上，只决定这颗按钮要不要先确认）
-let armedPick = null;               // 直接按按钮按下第一下的那副：按钮此刻写作「确认上台」
-let armedAt = 0;
-const ARM_MS = 6000;                // 确认窗口过期就把按钮收回「上台」，别让一句提示永久挂着
+let roster = [];                  // 台上角色名，同一成品的两个独立实例可占两格。
+let rosterSel = null;
+let rosterNotice = '';
+let stagedAssembly = null;        // 从造影登台的实际版本，独立于影人库的写入结果。
 let appliedRoster = [];
 
 // 成品区那句提示有两个身份：平时念「这儿能干什么」，刚做过一件事就改成回执。
@@ -377,9 +381,14 @@ function rosterLabel() {
 
 // 换角 = 重建画面上的零件清单 + 重建物理结构。写 state 不走 dispatch：
 // 登台本就锁结构编辑，而且这一步不该进撤销栈（撤销管的是组装台的手活）。
-function applyRoster() {
+function applyRoster({ playback = false } = {}) {
   if (state.mode !== 'stage') return false;
-  const picked = roster.length ? archive.planStaged(roster) : null;
+  const picked = roster.length ? archive.planStaged(roster, playback ? null : stagedAssembly) : null;
+  if (roster.length && !playback && picked?.descriptors.length !== roster.length) {
+    roster = [...appliedRoster];
+    charSay('这副影人读不出来，请重新选择。');
+    return false;
+  }
   const invalid = picked?.descriptors.find(actor => {
     const issues = inspectAssembly(actor.entities, actor.mounts);
     return issues.invalid.length || issues.cycles.length;
@@ -389,21 +398,27 @@ function applyRoster() {
     charSay(`「${invalid.name}」有循环或无效连接，请回造影台检查。`);
     return false;
   }
+  releaseHands();
   canvasApi.releaseStageTouches();                 // 换人先松手，绝不留着一个抓在别人杆上的触点
   if (picked) {
     state.entities = picked.entities;
     state.mounts = picked.mounts;
     stageActors(picked.descriptors);
-  } else {
+  } else if (playback) {
     if (assemblyBaseline) {
       state.entities = structuredClone(assemblyBaseline.entities);
       state.mounts = structuredClone(assemblyBaseline.mounts);
     }
     enterStage();
+  } else {
+    state.entities = [];
+    state.mounts = [];
+    exitStage();
   }
-  // PART 04 §6：刚放上台的那副自动成为「当前选中」：卡片不该在你刚点完之后还停在没选中的样子，否则下一步（再加／换下）看着像没生效。
+  if (!playback) positionStageActors();
   if (roster.length) rosterSel = roster[roster.length - 1]; else if (rosterSel && !roster.includes(rosterSel)) rosterSel = null;
   appliedRoster = [...roster];
+  rosterNotice = '';
   renderAll();
   renderCharList();
   return true;
@@ -449,16 +464,16 @@ function renderCharList() {
   if (charMsg && charMsgMode !== state.mode) { charMsg = ''; clearTimeout(charMsgTimer); }
   const msg = charMsg;
   charHint.textContent = msg || (staged
-    ? `台上 ${roster.length}/2 副：${rosterLabel() || (acts.length > 1
+    ? `台上 ${acts.length}/2 副：${rosterLabel() || (acts.length > 1
       ? `当前组装体拆成 ${acts.length} 副（${acts.map(a => a.name).join('、')}）：各自一根撑，掌心各拖各的`
-      : '（当前组装体）')}`
+      : (acts[0]?.name || '空台'))}`
     : '保存当前组装体为成品，登台时可挑 1–2 副上台（同一个成品也能上两副，各自独立操纵）');
   const emptyEl = document.getElementById('char-empty');
   if (emptyEl) emptyEl.hidden = items.length > 0;
   charList.replaceChildren(...items.map(c => {
     const count = roster.filter(x => x === c.name).length;
     const on = count > 0;
-    const full = roster.length >= 2;
+    const full = acts.length >= 2;
     const row = document.createElement('div');
     row.className = 'char-item ws-card' + (on ? ' on' : '');
     row.dataset.charName = c.name;
@@ -484,7 +499,7 @@ function renderCharList() {
     pick.className = 'char-btn' + (on ? ' on' : '');
     pick.dataset.charPick = c.name;
     pick.textContent = staged ? (on ? '换下' : '上台') : '再次登台';
-    pick.disabled = staged ? (!on && full) : false;
+    pick.disabled = false;
     pick.title = !staged
       ? `带着「${c.name}」去演影：切到演影档并把这一副请上台（台上最多两副）`
       : (on ? '把这副成品最后一次登台的实例换下台' : '把这一副请上台（独立三根操纵杆）');
@@ -544,6 +559,7 @@ function renderCharList() {
   saveBtn.title = staged ? '登台表演中：返回组装后可保存' : '按名字存进浏览器（挂载树 + 姿势）';
   // #23 换人/翻面按钮的可点性随清单一起刷新：保存/删除成品后不需要进出台也能换人
   flipBtn.disabled = !staged;
+  centerStageBtn.disabled = !acts.length;
   swapBtn.disabled = !staged || !items.length;
   curtainBtn.disabled = !staged;
   curtainBtn.title = staged ? '幕布与布景：换幕布底色、摆布景道具（皮影姿态与已录键帧原样保留）' : '登台后可摆布景';
@@ -577,7 +593,7 @@ function rosterPick(n) {
   if (roster.includes(n)) {                          // 只撤最后一次登台的那一副，同名两实例逐个换下
     const at = roster.lastIndexOf(n);
     roster = [...roster.slice(0, at), ...roster.slice(at + 1)];
-  } else roster = [...roster, n].slice(0, 2);
+  } else roster = [...roster, n];
   return applyRoster();
 }
 
@@ -604,14 +620,15 @@ function rosterStageBrand(name) {
 function renderRoster() {
   if (!rosterList) return;
   const staged = state.mode === 'stage';
-  const full = roster.length >= 2;
+  const acts = staged ? stagedActors() : [];
+  const full = acts.length >= 2;
   const items = archive.listCharacters();
   const rows = [];
   const row = (name, meta, thumb, kind) => {
     const count = roster.filter(x => x === name).length;
     const on = count > 0;
     const el = document.createElement('div');
-    el.className = 'roster-item' + (on ? ' on' : '') + (name === rosterSel ? ' sel' : '') + (name === armedPick && Date.now() - armedAt < ARM_MS ? ' armed' : '');
+    el.className = 'roster-item' + (on ? ' on' : '') + (name === rosterSel ? ' sel' : '');
     el.dataset.charName = name;
     el.dataset.charSel = name;
     const pic = thumb
@@ -626,18 +643,15 @@ function renderRoster() {
     info.className = 'roster-meta';
     info.textContent = `${kind}${name === rosterSel && !on ? ' · 已选中' : ''}${meta ? ` · ${meta}` : ''}${count ? ` · 台上${count}副` : ''}`;
     id.append(label, info);
-    const armed = name === armedPick && Date.now() - armedAt < ARM_MS;
     const preset = stageMaker.get(name);
     const btn = document.createElement('button');
-    btn.className = 'char-btn' + (on ? ' on' : '') + (armed && !on ? ' armed' : '');
+    btn.className = 'char-btn' + (on ? ' on' : '');
     btn.dataset.charPick = name;
-    btn.textContent = on ? '换下' : (armed ? '确认上台' : '上台');
-    btn.disabled = !staged || (!on && full);
+    btn.textContent = on ? '换下' : '上台';
+    btn.disabled = !staged;
     btn.title = !staged ? '先点「登台表演」再选角'
-      : armed && !on ? `已选中「${name}」：再点一次这颗「确认上台」才放上去（台上阵容这一刻还没变）`
       : on ? `把这副「${name}」最后一次登台的实例换下台`
       : full ? '台上已有两副：先「换下」一个'
-      : rosterSel !== name ? `点一下只选中「${name}」：先选中、再按「上台」才放上去`
       : brandByName.has(name) ? `把官方精怪「${name}」请上台：首次登台会按同名存进你的影人库`
       : preset ? `把人形皮影「${name}」请上台：首次登台会按同名存进你的影人库`
       : `把「${name}」请上台（独立三根操纵杆）`;
@@ -658,6 +672,9 @@ function renderRoster() {
   if (rosterFilter !== 'mine') for (const p of BRAND_PRESETS) rows.push(row(p.name, '', p.thumbnail, '官'));
   if (rosterFilter === 'all') for (const p of HUMAN_PRESETS) rows.push(row(p.name, '', p.thumbnail, '人'));
   if (rosterFilter !== 'brand') for (const c of items.filter(x => !brandByName.has(x.name) && !humanByName.has(x.name))) rows.push(row(c.name, `${c.pieces}件`, null, '我'));
+  if (stagedAssembly && rosterFilter !== 'brand' && !rows.some(el => el.dataset.charName === stagedAssembly.name)) {
+    rows.push(row(stagedAssembly.name, `${stagedAssembly.parts.length}件`, null, '我'));
+  }
   if (!rows.length) {
     const tip = document.createElement('p');
     tip.className = 'roster-empty';
@@ -667,10 +684,9 @@ function renderRoster() {
     rosterList.replaceChildren(tip);
   } else rosterList.replaceChildren(...rows);
   if (rosterCount) {
-    const acts = staged ? stagedActors() : [];
     rosterCount.textContent = staged
-      ? `台上 ${roster.length}/2${roster.length ? `：${rosterLabel()}` : (acts.length > 1 ? `：当前组装体拆成 ${acts.length} 副` : '：当前组装体')}`
-        + (!roster.length || roster[roster.length - 1] !== rosterSel ? (rosterSel ? ` · 已选中 ${rosterSel}` : '') : '')
+      ? `台上 ${acts.length}/2：${rosterLabel() || acts.map(a => a.name).join('、') || '空台'}`
+        + (rosterNotice ? ` · ${rosterNotice}` : '')
       : rosterSel ? `已选中 ${rosterSel}：点卡上的「上台」放上去（先点卡片只选中）` : '登台后可选 1–2 副，一只手一副';
   }
   if (rosterTabs) for (const b of rosterTabs.querySelectorAll('[data-roster-filter]')) {
@@ -723,24 +739,19 @@ charList.onclick = ev => {
       charSay(`已带着「${n}」进演影台：三根杆就是它自己的件`);
       return;
     }
-    // PART 04 §6：演影台底部这一颗拆成两步。没先选中就直接按＝这一步只做选中（按钮同时改成「确认上台」），
-    //   台上阵容一点不动；再按第二下才真的上台。已经点过卡片本体选中的，一按即上台。
-    if (!roster.includes(n) && rosterSel !== n) {
-      rosterSel = n; armedPick = n; armedAt = Date.now();
+    if (!roster.includes(n) && stagedActors().length >= 2) {
+      rosterNotice = '舞台已满，请先换下一副。';
       renderRoster();
-      charSay(`已选中「${n}」：这一颗只做了选中，再点「确认上台」才放上台`);
-      setTimeout(() => { if (armedPick === n && Date.now() - armedAt >= ARM_MS - 120) { armedPick = null; renderRoster(); } }, ARM_MS);
       return;
     }
-    armedPick = null;
-    if (stageMaker.has(n) && !roster.includes(n)) rosterStageBrand(n);
+    if (stageMaker.has(n) && stagedAssembly?.name !== n && !roster.includes(n)) rosterStageBrand(n);
     else rosterPick(n);
     return;
   }
   // PART 04 §6：卡片本体＝选中。整颗卡（除按钮外）都是热区，不必精准去戳那颗小按钮。
   const sel = ev.target.closest('[data-char-sel]');
   if (sel) {
-    rosterSel = sel.dataset.charSel; armedPick = null;
+    rosterSel = sel.dataset.charSel;
     renderRoster();
     charSay(`已选中「${rosterSel}」：点这张卡上的「上台」才放上去，台上暂时不动`);
     return;
@@ -766,8 +777,11 @@ charList.onclick = ev => {
   archive.deleteCharacter(n);
   if (gone) workcard.dropThumb(gone);      // PART 05 §2：删成品把那张封面一起清掉，本地库里不留孤图
   charSay(`已删掉「${n}」：只动这台浏览器里的存档`);
-  roster = roster.filter(x => x !== n);
-  if (!applyRoster()) renderCharList();
+  if (roster.includes(n) && stagedAssembly?.name !== n) {
+    roster = roster.filter(x => x !== n);
+    if (applyRoster()) return;
+  }
+  renderCharList();
 };
 // §7 右上那一栏复用同一条选角码路（上台/换下/再加/官方精怪建档），不另写一套 roster 变更逻辑。
 if (rosterList) rosterList.onclick = charList.onclick;
@@ -1026,7 +1040,7 @@ function perfStageReady(id) {
   const want = row && Array.isArray(row.roster) ? row.roster.filter(Boolean).slice(0, 2) : [];
   if (want.join('|') !== roster.join('|')) {
     roster = want;
-    if (!applyRoster()) { setCapture(true); return false; }
+    if (!applyRoster({ playback: true })) { setCapture(true); return false; }
   }
   setCapture(false);
   return true;
@@ -1437,38 +1451,35 @@ function enterStageFlow({ separate = false, playback = false } = {}) {
     state.mounts = [];
   }
   enterStage();
+  if (!playback && stagedActors().length === 1) {
+    const name = autoArchiveOnStage() || state.characterName || '当前组装体';
+    stagedAssembly = currentCharacter(name);
+    roster = [name];
+    appliedRoster = [...roster];
+    rosterSel = name;
+  }
   setRodsOn(true);
   applyModeUi();
+  if (!playback) positionStageActors();
   renderAll();
-  if (!playback) {
-    const archived = autoArchiveOnStage();       // 正式登台后才自动入库
-    // PART 04 §1：登台那一刻把「手头这副成品」登记成 1 号演员。以前 roster 一直空着，
-    //   右上「我的影人」再点一副会走 applyRoster→planStaged(只含新挑那副)，把刚登台的这副整副换掉；
-    //   任务书要的是「新作品追加为 2 号，不得替换 1 号」，所以先占住 1 号格，后续 picks 天然变成追加。
-    //   只认「有身份的作品」：没命名过的空白组装体（characterId 为空）不登记，右上角第一颗「上台」照旧把它换上台。
-    if (archived && state.characterId && !roster.length) {
-      roster = [archived];
-      appliedRoster = [archived];
-      renderCharList();
-    }
-  }
   playCurtain('open');                      // 幕布转场：纯渲染层，模式状态在上面已切换完毕
   maybeShowStageGuide();                    // #24 首次登台引导：只认「进台」这一步，看过记档不再弹
   // PART B §1/§2：登台不藏左右栏；PART C §5 起「全屏」这条入口整个撤了，页面只有普通窗口一种形态。
 }
 
-// 没被命名过（characterId 仍为空）的空白组装体不入库：否则每次手滑登台都往资源库里塞一份「未命名影人」。
+// 自动入库与登台名额分开。默认影人可建档，但不会覆盖库里已有的同名作品。
 // 同名且还是同一个角色编号＝「这一个角色现在长什么样」，再登台就刷新那一份；
 // 名字被别的角色占着才另起一个号，绝不静默覆盖别人的成品。
 function autoArchiveOnStage() {
-  if (!state.characterId || !state.entities.length) return null;
+  if (!state.entities.length) return null;
+  const name = String(state.characterName || '').trim();
+  if (!name) return null;
   const items = archive.listCharacters();
-  const name = String(state.characterName || '').trim() || '未命名影人';
   const holder = items.find(c => c.name === name);
+  if (!state.characterId && holder) return null;
   const target = holder && holder.id !== state.characterId ? `${name}·${items.length + 1}` : name;
   const r = archive.saveCharacter(target, state.entities, state.mounts);
-  renderCharList();
-  return r && r.ok ? target : null;          // PART 04 §1：登台的这副到底以什么名字进了库，登记 1 号要用它
+  return r.ok ? target : null;
 }
 
 function exitStageFlow() {
@@ -1481,6 +1492,8 @@ function exitStageFlow() {
   setRodsOn(rodsBeforeStage);
   roster = [];                              // 出台即散角：下次登台从组装体重新开始
   appliedRoster = [];
+  stagedAssembly = null;
+  rosterNotice = '';
   applyModeUi();
   renderAll();
   playCurtain('close');                     // 幕布转场：纯渲染层，模式状态在上面已切换完毕
@@ -1612,3 +1625,4 @@ renderCardList();
 // 首页直达演影沿用顶部按钮的登台检查与初始化。
 const entryPhase = new URLSearchParams(location.search).get('phase');
 if (entryPhase === 'play' || location.hash === '#phase-play') phasePlayBtn.click();
+else if (entryPhase === 'save' || location.hash === '#phase-save') phaseSaveBtn.click();

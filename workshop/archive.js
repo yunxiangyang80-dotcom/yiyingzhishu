@@ -188,8 +188,8 @@ function sideShift(entities) {
 
 // 把选中的名字变成上台素材：descriptors 交给 physics.stageActors，entities/mounts 交给画面。
 // 第二副起走 cloneCharacter：零件号加 #2/#3，链路/关节/操纵点/三杆绑定一起换号，两副互不污染。
-export function planStaged(names) {
-  const chars = (names || []).map(n => findChar(n)).filter(Boolean).slice(0, MAX_STAGED);
+export function planStaged(names, current = null) {
+  const chars = (names || []).map(n => current?.name === n ? current : findChar(n)).filter(Boolean).slice(0, MAX_STAGED);
   if (!chars.length) return null;
   const descriptors = [];
   const entities = [];

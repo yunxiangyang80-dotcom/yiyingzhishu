@@ -6,7 +6,7 @@ import {
   mul, applyMatrix, getEntityBBox, anchorWorld, rotatePoint, rodSetup, flowOffset,
 } from './math-utils.js';
 import { ROD_SLOTS, sideOfRod } from './character.js';
-import { stageView } from './stageView.js';
+import { designView, stageView, setStageFraming, syncStageView } from './stageView.js';
 
 const DEG2RAD = Math.PI / 180;
 const FIXED_DT = 1 / 60;                 // 与 timeline 同一格时钟
@@ -373,6 +373,7 @@ export function stageActors(descriptors) {
   if (!list.length) return false;
   actors = list;
   pointerOwner.clear();
+  lastTouched = null;
   active = true;
   poseSource = 'live';
   useActor(list[0]);          // 模块指针默认对准第一副：单角色时与第一期逐字同一条路
@@ -437,6 +438,7 @@ export function exitStage() {
   poseSource = 'live';
   physAccum = 0;
   lastTouched = null;
+  setStageFraming();
 }
 
 export function isStageActive() { return active && actors.length > 0; }
@@ -1257,6 +1259,42 @@ export function liveRodGeom() {
   const out = [];
   for (const a of actors) out.push(...withActor(a, rodGeoms));
   return out;
+}
+
+// 登台取景用整副皮影的轮廓和真实杆端，只改变整副平移与可见视野。
+function actorFraming(actor) {
+  const poses = stagePoseMapIn();
+  const boxes = actor.entities.map(entity => getEntityBBox({ ...entity, ...poses.get(entity.id) }));
+  const rods = rodGeoms();
+  const x = [...boxes.flatMap(box => [box.x0, box.x1]), ...rods.flatMap(rod => [rod.x1, rod.x2])];
+  const y = [...boxes.flatMap(box => [box.y0, box.y1]), ...rods.flatMap(rod => [rod.y1, rod.y2])];
+  return {
+    left: Math.min(...x), right: Math.max(...x), top: Math.min(...y), bottom: Math.max(...y),
+    centerX: (Math.min(...boxes.map(box => box.x0)) + Math.max(...boxes.map(box => box.x1))) / 2,
+    centerY: (Math.min(...boxes.map(box => box.y0)) + Math.max(...boxes.map(box => box.y1))) / 2,
+  };
+}
+
+export function positionStageActors({ reset = false } = {}) {
+  if (reset && actors.length) stageActors(actors);
+  const { w, h } = designView();
+  const padding = 64;
+  const frames = actors.map(actor => withActor(actor, () => actorFraming(actor)));
+  const laneWidth = Math.max(w / (actors.length || 1), ...frames.map(frame => frame.right - frame.left + 2 * padding));
+  const stageHeight = Math.max(h, ...frames.map(frame => frame.bottom - frame.top + 2 * padding));
+  const leftEdge = (w - laneWidth * actors.length) / 2;
+  const topEdge = (h - stageHeight) / 2;
+  const clamp = (desired, low, high) => Math.min(high, Math.max(low, desired));
+  frames.forEach((frame, index) => {
+    const left = leftEdge + laneWidth * index;
+    const actor = actors[index];
+    actor.rig.tx += clamp(left + laneWidth / 2 - frame.centerX,
+      left + padding - frame.left, left + laneWidth - padding - frame.right);
+    actor.rig.ty += clamp(h / 2 - frame.centerY,
+      topEdge + padding - frame.top, topEdge + stageHeight - padding - frame.bottom);
+  });
+  setStageFraming(laneWidth * actors.length, stageHeight);
+  syncStageView(true);
 }
 
 // —— 探针 / 调参接口 ——
