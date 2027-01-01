@@ -1,0 +1,137 @@
+/* 剧场纸框画在演出画布外，和录制中的布景互相独立。 */
+.storybook-frame,
+.storybook-title,
+.storybook-rod-key { display: none; }
+
+body.deck-on:not(.capture-open) {
+  --theater-ivory: #fffcf4;
+  --theater-yellow: #f3cb68;
+  --theater-ink: #254c45;
+  background:
+    radial-gradient(ellipse at 53% 22%, #f9e6b4 0%, transparent 64%),
+    radial-gradient(ellipse at 56% 91%, #cfe4d5 0%, transparent 64%),
+    var(--theater-ivory);
+}
+
+body.deck-on:not(.capture-open) #stage {
+  background: radial-gradient(ellipse at 50% 41%, #fff8e7, #f5e2b8 70%, #e7c68e);
+  box-shadow: 0 1px 0 #fff7e1, 0 8px 22px #77552c20;
+}
+
+body.deck-on:not(.capture-open) #layer-stagebg { opacity: .86; }
+body.deck-on:not(.capture-open) #brand-corner img { opacity: .16; }
+
+body.deck-on:not(.capture-open) .storybook-frame {
+  display: block;
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px #9b665543;
+  background:
+    radial-gradient(ellipse at 17% 0%, #da604da6 0 67%, transparent 68%) left top / 19% 15% no-repeat,
+    radial-gradient(ellipse at 53% 0%, #f3cb68aa 0 67%, transparent 68%) 8% top / 24% 10% no-repeat,
+    radial-gradient(ellipse at 83% 0%, #da604d9c 0 67%, transparent 68%) right top / 19% 15% no-repeat,
+    radial-gradient(ellipse at 54% 0%, #f3cb68aa 0 67%, transparent 68%) 92% top / 24% 10% no-repeat,
+    radial-gradient(ellipse at 15% 100%, #79b9a8a9 0 67%, transparent 68%) left bottom / 26% 13% no-repeat,
+    radial-gradient(ellipse at 41% 100%, #f3cb6873 0 68%, transparent 69%) 12% bottom / 24% 8% no-repeat,
+    radial-gradient(ellipse at 87% 100%, #79b9a8a9 0 67%, transparent 68%) right bottom / 26% 13% no-repeat,
+    radial-gradient(ellipse at 50% 100%, #f3cb6873 0 68%, transparent 69%) 90% bottom / 24% 8% no-repeat;
+}
+
+body.deck-on:not(.capture-open) .storybook-title {
+  display: block;
+  position: absolute;
+  z-index: 4;
+  top: .75rem;
+  left: .85rem;
+  padding: .2rem .65rem;
+  border-radius: 1rem .88rem .92rem 1.15rem;
+  background: #fff7e5ed;
+  color: var(--theater-ink);
+  font-size: .82rem;
+  font-weight: 760;
+  letter-spacing: .03em;
+  pointer-events: none;
+}
+
+body.deck-on:not(.capture-open) #deck-hand {
+  border-color: #1e4a3c;
+  border-left-color: var(--theater-yellow);
+  background:
+    radial-gradient(ellipse at 8% 10%, #5f846754, transparent 42%),
+    #20473d;
+  box-shadow: 0 7px 18px #254c4524;
+}
+
+body.deck-on:not(.capture-open) #deck-hand-cap {
+  color: #fff0c8;
+  padding-inline-start: .35rem;
+  letter-spacing: .04em;
+}
+
+body.deck-on:not(.capture-open) .storybook-rod-key {
+  display: flex;
+  position: absolute;
+  top: 3px;
+  right: .66rem;
+  gap: .68rem;
+  color: #fff5de;
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.storybook-rod-key span {
+  display: flex;
+  align-items: center;
+  gap: .27rem;
+  white-space: nowrap;
+}
+
+.storybook-rod-key span::before {
+  content: "";
+  width: .5rem;
+  height: .5rem;
+  border: 1px solid #fff5de;
+  border-radius: 50%;
+  background: var(--finger);
+}
+
+.storybook-rod-key span:nth-child(1) { --finger: #e2513b; }
+.storybook-rod-key span:nth-child(2) { --finger: #259c8a; }
+.storybook-rod-key span:nth-child(3) { --finger: #f4c456; }
+
+body.deck-on:not(.capture-open) #cam-view[data-hand-mode="digital"] .camstage {
+  background:
+    radial-gradient(ellipse at 8% 105%, #79b9a833 0 24%, transparent 25%),
+    radial-gradient(ellipse at 96% 105%, #f3cb6822 0 22%, transparent 23%),
+    radial-gradient(circle at 50% 50%, #fff0c723 1px, transparent 1.5px) 0 0 / 25px 25px,
+    radial-gradient(ellipse at 48% 24%, #396353 0%, #285044 63%, #20453a);
+  box-shadow: inset 0 0 0 1px #f3cb6835;
+}
+
+body.deck-on:not(.capture-open) #cam-view[data-hand-mode="digital"] .camoff {
+  background: transparent;
+}
+
+body.deck-on:not(.capture-open) #cam-view[data-hand-mode="digital"] .camoff p {
+  color: #fff1ce;
+  background: #20473de6;
+  border: 1px solid #f3cb6849;
+  border-radius: .9rem 1.1rem 1rem .86rem;
+  padding: .45rem .7rem;
+}
+
+body.deck-on:not(.capture-open) #cam-view[data-hand-mode="real"] .camstage,
+body.deck-on:not(.capture-open) #cam-view[data-hand-mode="real"] .camstage video {
+  background: #21463c;
+}
+
+@media (min-width: 851px), (max-width: 640px) {
+  body.deck-on:not(.capture-open) #deck-hand { position: relative; }
+}
+
+@media (max-width: 420px) {
+  body.deck-on:not(.capture-open) .storybook-rod-key { display: none; }
+}

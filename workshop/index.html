@@ -768,6 +768,7 @@
   }
 </style>
 <link rel="stylesheet" href="workshop-look.css">
+<link rel="stylesheet" href="theater-look.css">
 </head>
 <body>
   <!-- PART 05 §1：边角纹样层（纯装饰，aria-hidden＋pointer-events:none，不参与任何交互与命中测试） -->
@@ -856,6 +857,8 @@
       <g id="layer-selection"></g>
       <g id="layer-snap"></g>
     </svg>
+    <div class="storybook-frame" aria-hidden="true"></div>
+    <h2 class="storybook-title">绘本小剧场</h2>
     <!-- PART C §5 撤掉全屏之后这一角空着，只当「实时窗」默认落位的锚点（见 gesture.js floatDefault）；顶部主导航不堆设置。 -->
     <div class="stage-corner" id="stage-corner">
     </div>
@@ -880,7 +883,11 @@
            同一句话在品牌面板和首次登台引导里各说过一次，演影台不该再占一行。 -->
     </div>
     <div class="deck-zone" id="deck-left"><span class="deck-cap">舞台控制</span></div>
-    <div class="deck-zone" id="deck-hand"><span class="deck-cap" id="deck-hand-cap">数字操纵台</span></div>
+    <div class="deck-zone" id="deck-hand"><span class="deck-cap" id="deck-hand-cap">数字操纵台</span>
+      <div class="storybook-rod-key" role="group" aria-label="操纵杆颜色">
+        <span>拇指</span><span>食指</span><span>中指</span>
+      </div>
+    </div>
     <!-- §7 右上：我的影人。复用原有成品库与官方精怪清单，只换一处入口，不另建存储。 -->
     <div class="deck-zone" id="deck-roster"><span class="deck-cap">我的影人</span>
       <div class="roster-tabs" id="roster-tabs">
